@@ -2,6 +2,7 @@
 title: "Host a website"
 symbol: globe
 order: 2
+image: web.png
 ---
 
 Web serves websites from folders on this Mac.

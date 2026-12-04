@@ -2,6 +2,7 @@
 title: "Back up folders"
 symbol: externaldrive.badge.timemachine
 order: 12
+image: backups.png
 ---
 
 Backups copy folders (such as your websites and shares) to another disk or a network share on a schedule.

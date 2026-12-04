@@ -2,6 +2,7 @@
 title: "Install other apps"
 symbol: square.grid.2x2
 order: 8
+image: apps.png
 ---
 
 MacServ sets up web apps, each with its own website. **Apps** lists the ones this copy of MacServ offers.

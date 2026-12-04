@@ -17,6 +17,10 @@ struct HelpTests {
             #expect(topic != nil && topic?.steps.isEmpty == false && topic?.intro.isEmpty == false && topic?.title != topic?.id, "\(name)")
         }
         #expect(HelpContent.topics.first?.id == "start")
+        // Every screenshot a topic names is there.
+        for topic in HelpContent.topics where topic.image != nil {
+            #expect(topic.imageURL.map { FileManager.default.fileExists(atPath: $0.path) } == true, "\(topic.id)")
+        }
     }
 
     @Test func fencesFollowTheEdition() {

@@ -9,6 +9,12 @@ struct HelpTopic: Identifiable, Hashable {
     let steps: [String]
     var tips: [String] = []
     var order = 0
+    /// A screenshot in Help/images.
+    var image: String?
+
+    var imageURL: URL? {
+        image.flatMap { HelpContent.folder?.appendingPathComponent("images/" + $0) }
+    }
 }
 
 /// MacServ Help: the common tasks, written for people setting up a home or small-office server.
@@ -18,8 +24,10 @@ struct HelpTopic: Identifiable, Hashable {
 /// numbered steps, and a "## Tips" list. Lines between `#if NAME` and `#endif` (with an optional
 /// `#else`) are only for editions with that feature; see `Edition.conditions`.
 enum HelpContent {
+    static var folder: URL? { Bundle(for: ProfileCatalog.self).resourceURL?.appendingPathComponent("Help") }
+
     static let topics: [HelpTopic] = {
-        guard let folder = Bundle(for: ProfileCatalog.self).resourceURL?.appendingPathComponent("Help"),
+        guard let folder,
               let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return [] }
         return files.filter { $0.pathExtension == "md" }
             .compactMap { file in (try? String(contentsOf: file, encoding: .utf8)).flatMap { parse($0, id: file.deletingPathExtension().lastPathComponent) } }
@@ -73,6 +81,7 @@ enum HelpContent {
         }
         let id = fileName.replacingOccurrences(of: #"^[0-9]+-"#, with: "", options: .regularExpression)
         return HelpTopic(id: id, title: front["title"] ?? id, symbol: front["symbol"] ?? "questionmark.circle",
-                         intro: intro.joined(separator: "\n\n"), steps: steps, tips: tips, order: Int(front["order"] ?? "") ?? 99)
+                         intro: intro.joined(separator: "\n\n"), steps: steps, tips: tips, order: Int(front["order"] ?? "") ?? 99,
+                         image: front["image"].flatMap { $0.range(of: #"^[a-z0-9-]+\.png$"#, options: .regularExpression) != nil ? $0 : nil })
     }
 }

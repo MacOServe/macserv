@@ -76,6 +76,8 @@ def main():
             os.remove(path)
 
     arguments = [f"-D{n}" if on else f"-U{n}" for n, on in conditions.items()]
+    # The help's screenshots show the full edition, so a cut-down one leaves them out.
+    full = all(conditions.values())
     copied = 0
     for relative in files:
         if relative in keep:
@@ -91,6 +93,10 @@ def main():
             data = result.stdout
             if not data.strip():
                 continue   # the whole file was a removed feature
+        if relative.startswith("Help/images/") and not full:
+            continue
+        if relative.startswith("Help/") and relative.endswith(".md") and not full:
+            data = re.sub(rb"(?m)^image: .*\n", b"", data)
         if relative.startswith("Profiles/") and approved is not None:
             if os.path.splitext(os.path.basename(relative))[0] not in approved:
                 continue

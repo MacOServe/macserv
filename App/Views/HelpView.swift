@@ -24,6 +24,14 @@ struct HelpView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         Label(topic.title, systemImage: topic.symbol).font(.largeTitle.bold())
                         Text(markdown(topic.intro)).font(.title3).foregroundStyle(.secondary)
+                        if let url = topic.imageURL, let picture = NSImage(contentsOf: url) {
+                            Image(nsImage: picture)
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .shadow(radius: 3, y: 1)
+                                .accessibilityLabel("\(topic.title) in MacServ")
+                        }
                         VStack(alignment: .leading, spacing: 10) {
                             ForEach(Array(topic.steps.enumerated()), id: \.offset) { index, step in
                                 HStack(alignment: .firstTextBaseline, spacing: 10) {

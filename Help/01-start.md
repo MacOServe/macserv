@@ -2,6 +2,7 @@
 title: "Getting started"
 symbol: sparkles
 order: 1
+image: overview.png
 ---
 
 MacServ turns a Mac into a server for websites, databases, file sharing and more. It uses Homebrew to install server software, and a small helper to start and stop it.

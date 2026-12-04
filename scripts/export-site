@@ -20,4 +20,8 @@ for file in Help/*.md; do
     { echo "---"; echo "layout: help"; echo "permalink: /help/$id/"; tail -n +2 "$site/_help/$id.md.tmp"; } > "$site/_help/$id.md"
     rm "$site/_help/$id.md.tmp"
 done
+# The screenshots, at /assets/screenshots/.
+rm -rf "$site/assets/screenshots"
+mkdir -p "$site/assets/screenshots"
+cp Help/images/*.png "$site/assets/screenshots/"
 echo "Copied $(ls Help/*.md | wc -l | tr -d ' ') help topics to $site/_help."

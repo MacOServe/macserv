@@ -2,6 +2,7 @@
 title: "Back up Macs with Time Machine"
 symbol: clock.arrow.circlepath
 order: 11
+image: built-in.png
 ---
 
 Other Macs on your network can back up to this one.

@@ -2,6 +2,7 @@
 title: "Run an app in a container"
 symbol: shippingbox
 order: 13
+image: containers.png
 ---
 
 Containers run Linux apps (such as password managers or ad blockers) on this Mac.
