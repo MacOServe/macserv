@@ -18,6 +18,9 @@ struct ServiceConflict: Identifiable {
     var fix: (@MainActor () async throws -> Void)? = nil
     /// False for warnings that shouldn't stop the service starting (one website's PHP, say).
     var blocksStart = true
+    /// False for notes that belong on the service's own page but aren't worth an alert in
+    /// Overview (such as setup that isn't finished while nothing depends on it yet).
+    var alerts = true
 }
 
 /// One manageable service (Apache, MariaDB, Samba…).

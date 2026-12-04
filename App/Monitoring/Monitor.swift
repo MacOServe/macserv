@@ -133,7 +133,7 @@ final class Monitor {
             MonitorSnapshot.Service(
                 name: controller.module.displayName,
                 jobStates: controller.daemonStatuses.values.map(\.state),
-                conflicts: controller.conflicts.map(\.message),
+                conflicts: controller.conflicts.filter(\.alerts).map(\.message),
                 outdatedPackages: controller.outdatedFormulae
             )
         }

@@ -144,7 +144,14 @@ final class SignInModule: ServiceModule {
             }
         }
         if settings.portalDomain.isEmpty {
-            conflicts.append(ServiceConflict(id: "no-portal", message: "Choose the sign-in page's address in Settings › General."))
+            // Only a problem once a website needs sign-in: until then it's setup still to do.
+            let waiting = protectedSites.map(\.name)
+            conflicts.append(ServiceConflict(
+                id: "no-portal",
+                message: waiting.isEmpty
+                    ? "Choose the sign-in page's address in Settings › General."
+                    : "Choose the sign-in page's address in Settings › General: until then nobody can reach \(waiting.joined(separator: ", ")).",
+                alerts: !waiting.isEmpty))
         }
         let outside = protectedSites.filter { !$0.domains.contains(where: settings.covers) }
         if !settings.portalDomain.isEmpty, !outside.isEmpty {
