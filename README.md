@@ -2,7 +2,7 @@
 
 A Mac-native admin app that brings back much of macOS Server — web hosting, databases, file sharing and directory services — built on Homebrew-installed open-source servers.
 
-- **Website and help:** [macoserve.github.io/macserv-site](https://macoserve.github.io/macserv-site/)
+- **Website and help:** [macoserve.github.io](https://macoserve.github.io/)
 - **App profiles** (more apps for MacServ, which anyone can add to): [MacOServe/macserv-apps](https://github.com/MacOServe/macserv-apps)
 
 ## Installing
@@ -380,7 +380,7 @@ Re-running it refreshes an existing copy, keeping its `.git`, the edition file a
 
 ## Help and the website
 
-The help topics are Markdown files in `Help/`, shown in the app (Help › MacServ Help) and published as the website's help pages: `scripts/export-site ../macserv-site` copies them, with every feature, into the [site repository](https://github.com/MacOServe/macserv-site)'s `_help` folder.
+The help topics are Markdown files in `Help/`, shown in the app (Help › MacServ Help) and published as the website's help pages: `scripts/export-site ../macoserve.github.io` copies them, with every feature, into the [site repository](https://github.com/MacOServe/macoserve.github.io)'s `_help` folder.
 
 ## Licence
 

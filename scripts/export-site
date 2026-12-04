@@ -1,12 +1,12 @@
 #!/bin/sh
 # Copies MacServ's help topics into the website's repository, as its help pages.
 #
-#   scripts/export-site ../macserv-site
+#   scripts/export-site ../macoserve.github.io
 #
 # The website describes the full edition, so every feature's lines are kept. Each topic becomes
 # _help/<id>.md (Jekyll's "help" collection), at /help/<id>/.
 set -eu
-[ $# -eq 1 ] && [ -f "$1/_config.yml" ] || { echo "usage: scripts/export-site SITE (the macserv-site repository)"; exit 1; }
+[ $# -eq 1 ] && [ -f "$1/_config.yml" ] || { echo "usage: scripts/export-site SITE (the macoserve.github.io repository)"; exit 1; }
 cd "$(dirname "$0")/.."
 site=$1
 rm -rf "$site/_help"

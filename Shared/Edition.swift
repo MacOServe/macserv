@@ -36,8 +36,8 @@ enum Links {
     static let owner = "MacOServe"
     static let appRepository = "https://github.com/\(owner)/macserv"
     static let profilesRepository = "https://github.com/\(owner)/macserv-apps"
-    /// GitHub Pages, from the macserv-site repository.
-    static let website = "https://\(owner.lowercased()).github.io/macserv-site/"
+    /// GitHub Pages, from the <owner>.github.io repository.
+    static let website = "https://\(owner.lowercased()).github.io/"
     /// The profiles repository's main branch, as a tarball.
     static var profilesArchive: String? { Edition.communityProfiles ? profilesRepository + "/archive/refs/heads/main.tar.gz" : nil }
 }
