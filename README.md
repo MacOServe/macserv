@@ -7,9 +7,11 @@ A Mac-native admin app that brings back much of macOS Server — web hosting, da
 
 ## Installing
 
-1. Download `MacServ-<version>.dmg`, open it, and drag **MacServ** to **Applications**. (If MacServ is opened from anywhere else, it offers to move itself there, because its helper's approval is tied to where it is.)
+1. Download `MacServ-<version>.dmg` from [Releases](https://github.com/MacOServe/macserv/releases), open it, and drag **MacServ** to **Applications**. (If MacServ is opened from anywhere else, it offers to move itself there, because its helper's approval is tied to where it is.)
 2. Open MacServ. Its setup assistant installs Homebrew's command line tools if needed, and asks you to allow MacServ's helper in **System Settings › General › Login Items & Extensions**.
 3. Choose **Help › MacServ Help** for common tasks: hosting a website, HTTPS, databases, sharing folders, Time Machine, containers, scheduled tasks, keeping the server running, and reaching it from the internet.
+
+**Beta builds aren't notarised by Apple yet**, so the first time you open MacServ macOS says it can't check it. Click **Done**, then go to **System Settings › Privacy & Security**, scroll down to the message about MacServ and click **Open Anyway** (you're asked for your password). You only need to do this once per download. (Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/MacServ.app`.) Then allow its helper as below.
 
 Requires an Apple silicon Mac with macOS 15 or later (containers need macOS 26). Server software comes from [Homebrew](https://brew.sh), and MacServ installs and updates it.
 
