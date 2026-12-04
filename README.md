@@ -4,6 +4,9 @@ A Mac-native admin app that brings back much of macOS Server — web hosting, da
 
 - **Website and help:** [macoserve.github.io](https://macoserve.github.io/)
 - **App profiles** (more apps for MacServ, which anyone can add to): [MacOServe/macserv-apps](https://github.com/MacOServe/macserv-apps)
+- **Download:** [Releases](https://github.com/MacOServe/macserv/releases) (public beta)
+
+<img src="Help/images/overview.png" alt="MacServ's Overview: services, alerts and this Mac at a glance" width="820">
 
 ## Installing
 
