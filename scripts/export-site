@@ -7,8 +7,8 @@
 # _help/<id>.md (Jekyll's "help" collection), at /help/<id>/.
 set -eu
 [ $# -eq 1 ] && [ -f "$1/_config.yml" ] || { echo "usage: scripts/export-site SITE (the macoserve.github.io repository)"; exit 1; }
+site=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
-site=$1
 rm -rf "$site/_help"
 mkdir -p "$site/_help"
 for file in Help/*.md; do
