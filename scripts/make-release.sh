@@ -48,4 +48,4 @@ if [ -n "${NOTARY_PROFILE:-}" ]; then
     xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
     xcrun stapler staple "$DMG"
 fi
-echo "Made $DMG"
+echo "Made $DMG. Publish it on GitHub as the release v${VERSION} (a pre-release if it's a beta): MacServ checks that tag to find new versions."

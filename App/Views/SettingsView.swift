@@ -57,6 +57,31 @@ private struct GeneralSettingsView: View {
                 Text("Alerts cover services that keep stopping, clashes, certificates near expiry, low disk space and updates for MacServ's packages. Update checks only look; upgrading is always your choice.")
                     .foregroundStyle(.secondary)
             }
+            if AppUpdates.isOffered {
+                @Bindable var updates = model.appUpdates
+                Section {
+                    Toggle("Check for new versions of MacServ daily", isOn: $updates.checksDaily)
+                    LabeledContent("This version", value: updates.current?.description ?? "Unknown")
+                    HStack {
+                        if updates.isChecking {
+                            ProgressView().controlSize(.small)
+                        } else if let error = updates.lastError {
+                            Text(error).foregroundStyle(.red).font(.callout)
+                        } else if let version = updates.available?.version {
+                            Text("MacServ \(version.description) is available.")
+                            Button("What's New…") { updates.openReleasePage() }
+                        } else if let checked = updates.lastChecked {
+                            Text("Up to date (checked \(checked.formatted(.relative(presentation: .named))))").foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Check Now") { Task { await updates.check() } }
+                            .disabled(updates.isChecking)
+                    }
+                } footer: {
+                    Text("Looks at MacServ's releases on GitHub. Updating is your choice: download the new version, or use Homebrew if it installed MacServ. A beta is offered newer betas as well as releases.")
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .formStyle(.grouped)
     }

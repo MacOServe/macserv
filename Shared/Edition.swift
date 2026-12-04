@@ -38,6 +38,11 @@ enum Links {
     static let profilesRepository = "https://github.com/\(owner)/macserv-apps"
     /// GitHub Pages, from the <owner>.github.io repository.
     static let website = "https://\(owner.lowercased()).github.io/"
+    /// MacServ's releases, for its check for new versions. Only the full edition checks: a
+    /// cut-down edition would be offered the full one, so it's updated the way it was installed.
+    static var releasesAPI: String? {
+        Edition.approvedApps == nil ? "https://api.github.com/repos/\(owner)/macserv/releases?per_page=30" : nil
+    }
     /// The profiles repository's main branch, as a tarball.
     static var profilesArchive: String? { Edition.communityProfiles ? profilesRepository + "/archive/refs/heads/main.tar.gz" : nil }
 }

@@ -49,6 +49,8 @@ final class AppModel {
     }
     let monitor: Monitor
     let keepAwake: KeepAwake
+    /// New versions of MacServ itself.
+    let appUpdates = AppUpdates()
 
     init() {
         let activity = ActivityLog()
@@ -161,6 +163,7 @@ final class AppModel {
         await certificates.refreshInfo()
         await keepAwake.refresh()
         monitor.start()
+        appUpdates.start()
         if components.isEnabled(.containers) { Task { await containers.keepContainersRunning() } }
         Task { await fileSharing.refresh() }
         await runStartupTasks()

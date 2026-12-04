@@ -25,6 +25,11 @@ struct MacServApp: App {
             CommandGroup(replacing: .help) {
                 HelpMenuButton()
             }
+            if AppUpdates.isOffered {
+                CommandGroup(after: .appInfo) {
+                    CheckForUpdatesButton(updates: model.appUpdates)
+                }
+            }
         }
 
         // Keeps MacServ watching (graphs, alerts, update checks) with its window closed.
@@ -54,6 +59,10 @@ private struct MenuBarContent: View {
             ForEach(model.monitor.alerts.prefix(5)) { alert in
                 Text("\(alert.severity.label): \(alert.title)")
             }
+        }
+        if let version = model.appUpdates.available?.version {
+            Divider()
+            Button("MacServ \(version.description) Is Available…") { model.appUpdates.openReleasePage() }
         }
         Divider()
         Button("Open MacServ") {

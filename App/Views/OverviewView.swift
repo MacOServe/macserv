@@ -19,6 +19,7 @@ struct OverviewView: View {
                 }
 
                 HelperBanner(selection: $selection)
+                AppUpdateBanner()
 
                 if !model.monitor.alerts.isEmpty {
                     Text("Alerts").font(.title2.bold())

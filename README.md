@@ -32,6 +32,8 @@ Requires an Apple silicon Mac with macOS 15 or later (containers need macOS 26).
 
 ### Making a release
 
+Set `MARKETING_VERSION` in `project.yml` first (a beta is `1.2.0-beta.1`) and publish the release with the tag `v` plus that version, marked as a pre-release for a beta: MacServ's update check compares that tag with its own version.
+
 `scripts/make-release.sh` builds a Release copy and puts it on a disk image (`build/MacServ-<version>.dmg`) with a shortcut to Applications. A drag-to-install disk image suits MacServ better than a `.pkg`: the helper is registered by the app itself (SMAppService) the first time it runs, so an installer would add an administrator password prompt and nothing else.
 
 For other people's Macs, sign with a Developer ID and notarise: `DEVELOPER_ID_TEAM=<team id> NOTARY_PROFILE=<notarytool profile> scripts/make-release.sh`. Both come from your environment; nothing secret is stored in the repository.
@@ -162,6 +164,7 @@ MacServ.app (runs as you)                     MacServHelper (root, started by la
   - less than 5 GB (or 5%) of free disk space;
   - updates for MacServ's packages.
 - **Update checks:** a daily check (`brew update`, then looking at MacServ's packages) can be switched off in Settings. It only looks; upgrading is always your choice.
+- **New versions of MacServ:** once a day (Settings › General), and from MacServ › Check for Updates…, MacServ reads its GitHub releases (`api.github.com/repos/MacOServe/macserv/releases`) and compares their tags with its own version (`CFBundleShortVersionString`, from `MARKETING_VERSION`) as semantic versions, so `0.9.0-beta.2` < `0.9.0`. Drafts are skipped; betas are only offered to someone running a beta. A newer version shows on the Overview and in the menu bar with a link to its release page; if Homebrew's cask installed MacServ (`Caskroom/macserv` exists), it suggests `brew upgrade --cask macserv` instead. It never downloads or installs anything itself. Cut-down editions don't check, since they'd be offered the full edition.
 - **Safe upgrade:** a service's Upgrade button and Homebrew › Upgrade MacServ's Packages do the following:
   1. remove older kept versions;
   2. upgrade with `HOMEBREW_NO_INSTALL_CLEANUP`, so the version being replaced stays installed;
