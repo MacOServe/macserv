@@ -1,0 +1,14 @@
+schema: 1
+id: uptimekuma
+name: Uptime Kuma
+summary: "Checks your websites and services are up, and tells you when they aren't."
+symbol: waveform.path.ecg
+address_prompt: status.example.com
+next_steps: "Open the site and create the administrator account straight away (the first visitor sets it), then add the websites and services to watch."
+health_path: /
+container:
+  image: docker.io/louislam/uptime-kuma:2
+  port: 3001
+  memory_mb: 1024
+  volumes:
+    - { name: data, path: /app/data }

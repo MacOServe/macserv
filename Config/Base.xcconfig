@@ -1,0 +1,17 @@
+// Shared build settings for every target.
+//
+// Signing defaults to ad-hoc ("Sign to Run Locally"), so the project builds anywhere. To sign with
+// your own team, create Config/Signing.local.xcconfig (not checked in) containing:
+//
+//     DEVELOPMENT_TEAM = <your 10-character Team ID>
+//     CODE_SIGN_IDENTITY = Apple Development
+//
+// A team signature lets the helper keep its approval across rebuilds, and lets the app and the
+// helper pin each other to that team.
+
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+#include "Edition.xcconfig"
+#include? "Signing.local.xcconfig"

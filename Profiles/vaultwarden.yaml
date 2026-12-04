@@ -1,0 +1,18 @@
+schema: 1
+id: vaultwarden
+name: Vaultwarden
+summary: "A password manager server that works with the Bitwarden apps and browser extensions."
+symbol: key.horizontal
+address_prompt: vault.example.com
+needs_https: true
+next_steps: "Open the site and create your account (anyone who can reach the site can sign up, so do this straight away). Then, in the Bitwarden apps, choose Self-hosted and enter the site's address. To stop others signing up, add SIGNUPS_ALLOWED=false to its container's environment in Containers."
+health_path: /alive
+container:
+  image: docker.io/vaultwarden/server:latest
+  port: 80
+  memory_mb: 512
+  volumes:
+    - { name: data, path: /data }
+  environment:
+    # Must match the address people use, for attachments and passkeys.
+    DOMAIN: "{{site.url}}"

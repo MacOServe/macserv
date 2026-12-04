@@ -1,0 +1,29 @@
+# OpenProject's all-in-one image includes its own database. The administrator's password is set
+# on the first start, so nobody can log in with the default one.
+schema: 1
+id: openproject
+name: OpenProject
+summary: "Project management: tasks, Gantt charts, boards and time tracking. Needs 4 GB of memory."
+symbol: chart.bar.doc.horizontal
+address_prompt: projects.example.com
+fields: [admin_password]
+next_steps: "Log in as “admin” with the password you chose. It sets itself up on the first start, which can take ten minutes or more. It keeps its own database in its container's volumes, so back those up."
+health_path: /health_checks/default
+container:
+  image: docker.io/openproject/openproject:16
+  port: 80
+  memory_mb: 4096
+  cpus: 4
+  volumes:
+    - { name: pgdata, path: /var/openproject/pgdata }
+    - { name: assets, path: /var/openproject/assets }
+  secrets: [key]
+  setup_only: [OPENPROJECT_SEED_ADMIN_USER_PASSWORD, OPENPROJECT_SEED_ADMIN_USER_PASSWORD_RESET]
+  ready: { path: /health_checks/default, contains: PASSED, seconds: 1200 }
+  environment:
+    OPENPROJECT_SECRET_KEY_BASE: "{{secret.key}}"
+    OPENPROJECT_HOST__NAME: "{{site.domain}}"
+    OPENPROJECT_HTTPS: "{{site.https}}"
+    OPENPROJECT_DEFAULT__LANGUAGE: en
+    OPENPROJECT_SEED_ADMIN_USER_PASSWORD: "{{admin.password}}"
+    OPENPROJECT_SEED_ADMIN_USER_PASSWORD_RESET: "false"

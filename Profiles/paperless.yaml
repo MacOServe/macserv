@@ -1,0 +1,38 @@
+# Paperless-ngx keeps its data and documents in volumes, its database in PostgreSQL and its task
+# queue in Valkey, both on this Mac. Files dropped in the consume volume are added.
+schema: 1
+id: paperless
+name: Paperless-ngx
+summary: "Scan, index and search your paper documents. Uses PostgreSQL and Valkey on this Mac."
+symbol: doc.text.magnifyingglass
+address_prompt: paper.example.com
+fields: [admin_user, admin_password]
+next_steps: "Log in with the administrator you chose. Upload documents in the web page or the Paperless apps; it reads the text in them (OCR) so you can search. Its documents are in its container's volumes and its index in PostgreSQL, so back up both."
+health_path: /accounts/login/
+container:
+  image: ghcr.io/paperless-ngx/paperless-ngx:latest
+  port: 8000
+  memory_mb: 2048
+  volumes:
+    - { name: data, path: /usr/src/paperless/data }
+    - { name: media, path: /usr/src/paperless/media }
+    - { name: consume, path: /usr/src/paperless/consume }
+  needs: [postgresql, valkey]
+  secrets: [key]
+  setup_only: [PAPERLESS_ADMIN_USER, PAPERLESS_ADMIN_PASSWORD]
+  ready: { path: /accounts/login/, contains: csrfmiddlewaretoken, seconds: 900 }
+  environment:
+    PAPERLESS_URL: "{{site.url}}"
+    PAPERLESS_SECRET_KEY: "{{secret.key}}"
+    PAPERLESS_REDIS: "{{valkey.url}}"
+    PAPERLESS_DBENGINE: postgresql
+    PAPERLESS_DBHOST: "{{postgres.host}}"
+    PAPERLESS_DBPORT: "{{postgres.port}}"
+    PAPERLESS_DBNAME: "{{postgres.database}}"
+    PAPERLESS_DBUSER: "{{postgres.user}}"
+    PAPERLESS_DBPASS: "{{postgres.password}}"
+    PAPERLESS_ADMIN_USER: "{{admin.user}}"
+    PAPERLESS_ADMIN_PASSWORD: "{{admin.password}}"
+    PAPERLESS_TRUSTED_PROXIES: "{{mac.host}}"
+    PAPERLESS_USE_X_FORWARD_HOST: "true"
+    PAPERLESS_USE_X_FORWARD_PORT: "true"

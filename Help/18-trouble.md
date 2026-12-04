@@ -1,0 +1,16 @@
+---
+title: "When something goes wrong"
+symbol: stethoscope
+order: 18
+---
+
+Start with the alerts on Overview: they say what's wrong and often how to fix it.
+
+1. Look at the service's **Logs** tab. The last lines usually explain an error.
+1. **Maintenance › Activity** lists everything MacServ has done, including failures.
+1. If a service says a port is in use, another program (or another copy of the same server) is already using it. Stop that program, or change the port.
+1. If MacServ says the helper isn't responding, click **Open Login Items…** and turn MacServ off and on again under **Allow in the Background**.
+
+## Tips
+
+- **This Mac › Built-in Services** has shortcuts to Console and Activity Monitor for a closer look.

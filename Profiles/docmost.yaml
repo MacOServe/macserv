@@ -1,0 +1,23 @@
+# Docmost: wiki and documents. PostgreSQL and Valkey on this Mac; uploads in its volume.
+schema: 1
+id: docmost
+name: Docmost
+summary: "A wiki and shared documents, edited together in real time. Uses PostgreSQL and Valkey on this Mac."
+symbol: doc.on.doc
+address_prompt: docs.example.com
+next_steps: "Open the site and create the workspace and its administrator straight away (the first visitor does this), then invite people from Settings › Members. Invitations need email, so copy the invitation link instead."
+health_path: /api/health
+container:
+  image: docker.io/docmost/docmost:latest
+  port: 3000
+  memory_mb: 1024
+  volumes:
+    - { name: data, path: /app/data/storage }
+  needs: [postgresql, valkey]
+  secrets: [secret]
+  ready: { path: /api/health, contains: ok, seconds: 300 }
+  environment:
+    APP_URL: "{{site.url}}"
+    APP_SECRET: "{{secret.secret}}"
+    DATABASE_URL: "{{postgres.url}}"
+    REDIS_URL: "{{valkey.url}}"

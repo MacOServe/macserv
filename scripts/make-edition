@@ -1,0 +1,134 @@
+#!/usr/bin/python3 -I
+"""Makes a cut-down edition of MacServ's source from an edition file.
+
+    scripts/make-edition EDITION.json DESTINATION
+
+The edition file (JSON):
+
+    {
+      "approved_apps": ["docmost"],      // the apps it offers by id; leave out for every app
+      "community_profiles": false,       // load app profiles from the profiles repository
+      "features": [],                    // which of SIGN_IN, TEST_ADDRESSES, DNS_SERVER to keep
+      "keep": ["README.md"]              // files in DESTINATION to leave alone (optional)
+    }
+
+DESTINATION is made (or, if it's already an edition, refreshed): everything in it is replaced
+except .git, the edition file and the "keep" files. The copy has no trace of what it leaves out:
+fenced code (#if FEATURE) is removed with unifdef, files that only held a removed feature are
+deleted, and so are the profiles, help topics and edition scripts it doesn't need. Then build it
+and run its tests as usual.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+FEATURES = ["SIGN_IN", "TEST_ADDRESSES", "DNS_SERVER"]
+SCRIPTS_LEFT_OUT = {"scripts/make-edition", "scripts/export-site"}
+
+
+def fail(message):
+    sys.exit(f"make-edition: {message}")
+
+
+def main():
+    if len(sys.argv) != 3:
+        fail("usage: scripts/make-edition EDITION.json DESTINATION")
+    edition_path, destination = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+    source = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    with open(edition_path) as f:
+        edition = json.load(f)
+    approved = edition.get("approved_apps")
+    community = bool(edition.get("community_profiles", approved is None))
+    features = edition.get("features", [])
+    unknown = set(features) - set(FEATURES)
+    if unknown:
+        fail(f"unknown features: {', '.join(sorted(unknown))}")
+    if approved is not None and not all(re.fullmatch(r"[a-z][a-z0-9-]{1,30}", a) for a in approved):
+        fail("approved_apps must be app ids, such as docmost")
+    if destination == source or destination.startswith(source + os.sep):
+        fail("the destination must be outside the source")
+
+    # Conditions for unifdef: kept ones are defined, the rest undefined.
+    conditions = {name: name in features for name in FEATURES}
+    conditions["ALL_APPS"] = approved is None
+    conditions["COMMUNITY_APPS"] = community
+
+    files = subprocess.run(["git", "-C", source, "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+                           check=True, capture_output=True, text=True).stdout.split("\0")
+    files = sorted(f for f in files if f and os.path.isfile(os.path.join(source, f)) and f not in SCRIPTS_LEFT_OUT)
+
+    # Clear the destination, keeping its history and its own files.
+    keep = {".git", os.path.relpath(edition_path, destination)} | set(edition.get("keep", []))
+    os.makedirs(destination, exist_ok=True)
+    for entry in os.listdir(destination):
+        if entry in keep:
+            continue
+        path = os.path.join(destination, entry)
+        if os.path.isdir(path) and not os.path.islink(path):
+            # Keep nested "keep" files (such as docs/notes.md) by clearing around them.
+            if any(k.startswith(entry + "/") for k in keep):
+                continue
+            shutil.rmtree(path)
+        else:
+            os.remove(path)
+
+    arguments = [f"-D{n}" if on else f"-U{n}" for n, on in conditions.items()]
+    copied = 0
+    for relative in files:
+        if relative in keep:
+            continue
+        target = os.path.join(destination, relative)
+        with open(os.path.join(source, relative), "rb") as f:
+            data = f.read()
+        if relative.endswith((".swift", ".md")) or relative == "project.yml":
+            # -t: plain text, so apostrophes and quotes aren't read as C.
+            result = subprocess.run(["/usr/bin/unifdef", "-t", "-B"] + arguments, input=data, capture_output=True)
+            if result.returncode not in (0, 1):
+                fail(f"unifdef couldn't read {relative}: {result.stderr.decode().strip()}")
+            data = result.stdout
+            if not data.strip():
+                continue   # the whole file was a removed feature
+        if relative.startswith("Profiles/") and approved is not None:
+            if os.path.splitext(os.path.basename(relative))[0] not in approved:
+                continue
+        if relative.startswith("Help/") and relative.endswith(".md"):
+            front = data.decode().split("\n---", 1)[0]
+            needs = re.search(r"^requires: *(\w+)", front, re.M)
+            app = re.search(r"^app: *([\w-]+)", front, re.M)
+            if (needs and not conditions.get(needs.group(1), False)) or (app and approved is not None and app.group(1) not in approved):
+                continue
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "wb") as f:
+            f.write(data)
+        shutil.copymode(os.path.join(source, relative), target)
+        copied += 1
+
+    # The edition's settings.
+    path = os.path.join(destination, "Shared/Edition.swift")
+    with open(path) as f:
+        text = f.read()
+    apps = "nil" if approved is None else "[" + ", ".join(json.dumps(a) for a in approved) + "]"
+    text, n1 = re.subn(r"static let approvedApps: Set<String>\? = .*", f"static let approvedApps: Set<String>? = {apps}", text)
+    text, n2 = re.subn(r"static let communityProfiles = .*", f"static let communityProfiles = {'true' if community else 'false'}", text)
+    if n1 != 1 or n2 != 1:
+        fail("couldn't find the settings in Shared/Edition.swift")
+    with open(path, "w") as f:
+        f.write(text)
+    path = os.path.join(destination, "Config/Edition.xcconfig")
+    with open(path) as f:
+        text = f.read()
+    kept = [n for n in FEATURES if n in features]
+    lines = [line for line in text.split("\n") if not any(line.startswith(f"//   {n} ") for n in FEATURES if n not in kept)]
+    text = re.sub(r"(?m)^MACSERV_FEATURES = .*$", "MACSERV_FEATURES = " + " ".join(kept), "\n".join(lines))
+    with open(path, "w") as f:
+        f.write(text)
+
+    print(f"Made {destination}: {copied} files; features: {', '.join(kept) or 'none'}; "
+          f"apps: {', '.join(approved) if approved is not None else 'all'}; community profiles: {'yes' if community else 'no'}.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,121 @@
+import Foundation
+import Testing
+
+struct ProcessTableTests {
+    @Test func addsUpAProcessTree() {
+        // 100 = Apache's root master; 101-102 its _www workers; 103 a grandchild; 200 unrelated.
+        let table = ProcessTable.parse("""
+              100     1   10240   0.5
+              101   100   20480   1,5
+              102   100   20480   2.0
+              103   101    1024   0.0
+              200     1  999999  50.0
+            junk line
+            """)
+        let usage = table.usage(of: [100])
+        #expect(usage.processes == 4)
+        #expect(abs(usage.cpu - 4.0) < 0.001)
+        #expect(abs(usage.memoryMB - (10240.0 + 20480 + 20480 + 1024) / 1024) < 0.001)
+        #expect(table.usage(of: [999]).processes == 0)
+    }
+}
+
+struct ApacheStatusTests {
+    private let text = """
+        ServerUptimeSeconds: 61
+        Total Accesses: 120
+        Total kBytes: 300
+        Uptime: 61
+        BusyWorkers: 3
+        IdleWorkers: 72
+        """
+
+    @Test func parsesAndComputesRates() throws {
+        let earlier = try #require(ApacheStatusReport.parse(text))
+        #expect(earlier.busyWorkers == 3)
+        #expect(earlier.idleWorkers == 72)
+        var later = earlier
+        later.totalAccesses = 170
+        later.totalKilobytes = 400
+        later.uptime = 71
+        let rates = try #require(later.rates(since: earlier, seconds: 10))
+        #expect(rates.requests == 5)
+        #expect(rates.kilobytes == 10)
+
+        // Apache restarted: its counters went back to zero, so there's no rate for this gap.
+        var restarted = earlier
+        restarted.totalAccesses = 2
+        restarted.uptime = 1
+        #expect(restarted.rates(since: earlier, seconds: 5) == nil)
+        #expect(ApacheStatusReport.parse("<html>Forbidden</html>") == nil)
+    }
+}
+
+struct AlertRuleTests {
+    private func service(_ states: [DaemonStatus.State], conflicts: [String] = [], outdated: [String] = []) -> MonitorSnapshot.Service {
+        .init(name: "Web", jobStates: states, conflicts: conflicts, outdatedPackages: outdated)
+    }
+
+    @Test func crashedServicesButNotDeliberatelyStoppedOnes() {
+        var snapshot = MonitorSnapshot()
+        snapshot.services = [service([.running])]
+        #expect(AlertRules.evaluate(snapshot).isEmpty)
+        snapshot.services = [service([.stopped])]
+        #expect(AlertRules.evaluate(snapshot).isEmpty)
+        snapshot.services = [service([.loaded])]
+        #expect(AlertRules.evaluate(snapshot).first?.title == "Web isn't running")
+        #expect(AlertRules.evaluate(snapshot).first?.severity == .critical)
+        snapshot.services = [service([.running, .loaded])]
+        #expect(AlertRules.evaluate(snapshot).first?.title == "Part of Web isn't running")
+    }
+
+    @Test func certificatesDiskAndOrder() {
+        var snapshot = MonitorSnapshot()
+        let unused = UUID(), expiring = UUID(), stuck = UUID(), fine = UUID()
+        snapshot.certificates = [
+            .init(id: unused, name: "Old", daysLeft: 3, renewsItself: false, inUse: false),       // not in use: ignored
+            .init(id: expiring, name: "Shop", daysLeft: 10, renewsItself: false, inUse: true),
+            .init(id: stuck, name: "LE", daysLeft: 15, renewsItself: true, inUse: false),
+            .init(id: fine, name: "LE2", daysLeft: 45, renewsItself: true, inUse: true),
+        ]
+        snapshot.services = [service([.running], outdated: ["httpd"])]
+        snapshot.freeDiskBytes = 2_000_000_000
+        snapshot.totalDiskBytes = 500_000_000_000
+        let alerts = AlertRules.evaluate(snapshot)
+        let ids = Set(alerts.map(\.id))
+        #expect(ids.contains("cert-expiring-\(expiring)"))
+        #expect(ids.contains("cert-renewal-\(stuck)"))
+        #expect(!ids.contains { $0.hasSuffix(unused.uuidString) || $0.hasSuffix(fine.uuidString) })
+        #expect(ids.contains("disk-low"))
+        #expect(alerts.last?.severity == .info)            // updates come last
+        #expect(alerts.first?.severity == .warning)
+
+        snapshot.freeDiskBytes = 200_000_000_000
+        #expect(!AlertRules.evaluate(snapshot).contains { $0.id == "disk-low" })
+    }
+}
+
+struct MonitoringConfigTests {
+    @Test func versionsOrderNumerically() {
+        #expect(VersionOrder.isOlder("2.4.9", than: "2.4.10"))
+        #expect(VersionOrder.isOlder("8.4.27", than: "8.4.27_1"))
+        #expect(VersionOrder.previous(["2.4.70", "2.4.71", "2.4.9"], before: "2.4.71") == "2.4.70")
+        #expect(VersionOrder.previous(["2.4.71"], before: "2.4.71") == nil)
+    }
+
+    @Test func statusPageSkipsRealmsAndRedirects() {
+        var site = WebSite()
+        site.domainName = "localhost"
+        site.realms = [WebSite.Realm()]
+        let text = ApacheConfigRenderer.renderDefaultSite(site, paths: ApachePaths.homebrew(prefix: "/opt/homebrew"))
+        let realm = text.range(of: #"<Location "/">"#)
+        let status = text.range(of: #"<Location "/macserv-status">"#)
+        #expect(realm != nil && status != nil && realm!.lowerBound < status!.lowerBound)
+        #expect(text.contains("Require local"))
+        #expect(ApacheConfigRenderer.redirectLines(httpsPort: 443).contains("RewriteCond %{REQUEST_URI} !^/macserv-status$"))
+
+        var settings = ApacheSettings()
+        settings.enabledModules = ApacheSettings.requiredModules
+        #expect(settings.effectiveModules.isSuperset(of: ["status", "authz_host"]))
+    }
+}

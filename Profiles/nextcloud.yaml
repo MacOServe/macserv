@@ -1,0 +1,29 @@
+# Nextcloud's own image sets itself up on the first start, with SQLite (fine for a household or
+# small office). The website on this Mac is its only way in, so private addresses are trusted as
+# proxies (requests reach it from the container network's gateway).
+schema: 1
+id: nextcloud
+name: Nextcloud
+summary: "Your own cloud: files, calendars and contacts, with apps for every device."
+symbol: cloud
+address_prompt: cloud.example.com
+fields: [admin_user, admin_password]
+next_steps: "Log in with the administrator you chose. Add people in Nextcloud's Accounts page, and install the Nextcloud apps on computers and phones to sync files. It keeps everything in its container's volume, so back that up."
+health_path: /status.php
+container:
+  image: docker.io/library/nextcloud:stable-apache
+  port: 80
+  memory_mb: 2048
+  volumes:
+    - { name: data, path: /var/www/html }
+  setup_only: [NEXTCLOUD_ADMIN_USER, NEXTCLOUD_ADMIN_PASSWORD]
+  ready: { path: /status.php, contains: '"installed":true', seconds: 600 }
+  environment:
+    SQLITE_DATABASE: nextcloud
+    NEXTCLOUD_ADMIN_USER: "{{admin.user}}"
+    NEXTCLOUD_ADMIN_PASSWORD: "{{admin.password}}"
+    NEXTCLOUD_TRUSTED_DOMAINS: "{{site.domain}}"
+    TRUSTED_PROXIES: "10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
+    OVERWRITEPROTOCOL: "{{site.scheme}}"
+    OVERWRITECLIURL: "{{site.url}}"
+    PHP_UPLOAD_LIMIT: 10G

@@ -1,0 +1,24 @@
+# ONLYOFFICE Docs: editing for Nextcloud (and others), which connect with its secret.
+schema: 1
+id: onlyoffice
+name: ONLYOFFICE Docs
+summary: "Edit documents, spreadsheets and presentations in Nextcloud and other apps. Needs 4 GB of memory."
+symbol: doc.richtext.fill
+address_prompt: office.example.com
+needs_https: true
+next_steps: "In Nextcloud, install the ONLYOFFICE app (Apps › Office & text), then in Administration settings › ONLYOFFICE enter this site's address and the secret shown here. It's also in Containers › Environment as JWT_SECRET."
+health_path: /healthcheck
+container:
+  image: docker.io/onlyoffice/documentserver:latest
+  port: 80
+  memory_mb: 4096
+  cpus: 4
+  volumes:
+    - { name: data, path: /var/www/onlyoffice/Data }
+    - { name: lib, path: /var/lib/onlyoffice }
+  secrets: [jwt]
+  shown_secret: jwt
+  ready: { path: /healthcheck, contains: "true", seconds: 600 }
+  environment:
+    JWT_ENABLED: "true"
+    JWT_SECRET: "{{secret.jwt}}"

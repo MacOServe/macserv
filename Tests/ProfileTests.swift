@@ -1,0 +1,122 @@
+import Foundation
+import Testing
+
+struct ProfileTests {
+    static let minimal = """
+        schema: 1
+        id: whoami
+        name: Who Am I
+        summary: Shows the request.
+        container:
+          image: docker.io/traefik/whoami:v1.10
+          port: 80
+          secrets: [key]
+          needs: [postgresql]
+          environment:
+            URL: "{{site.url}}"
+            KEY: "{{secret.key}}"
+            DB: "{{postgres.url}}"
+        """
+
+    @Test func includedProfilesAllLoad() {
+        let catalog = ProfileCatalog()
+        #expect(catalog.problems.filter { !$0.contains("community") }.isEmpty, "\(catalog.problems)")
+        let included = Set(catalog.all.filter { $0.source == .included }.map(\.profile.id))
+        for id in ["nextcloud", "vaultwarden", "uptimekuma", "paperless", "docmost", "openproject", "onlyoffice", "immich"] where Edition.allows(id) {
+            #expect(included.contains(id), "\(id)")
+        }
+        for entry in catalog.all { #expect(throws: Never.self, "\(entry.profile.id)") { try entry.profile.validate() } }
+    }
+
+    @Test func decodesAndRoundTrips() throws {
+        let profile = try AppProfile.decode(Self.minimal)
+        #expect(profile.id == "whoami" && profile.container.port == 80)
+        #expect(try AppProfile.decode(profile.encoded()) == profile)
+        #expect(profile.definition(source: .mine).source == .mine)
+    }
+
+    @Test func rendersPlaceholders() throws {
+        let recipe = try AppProfile.decode(Self.minimal).recipe
+        var services = AppRecipes.ContainerServices()
+        services.siteURL = "https://who.test"
+        services.secrets = ["key": "s3cret"]
+        let environment = recipe.environment(services)
+        #expect(environment["URL"] == "https://who.test")
+        #expect(environment["KEY"] == "s3cret")
+        #expect(ProfileTemplate.placeholders(in: "a {{site.url}} b {{ admin.user }}") == ["site.url", "admin.user"])
+        #expect(ProfileTemplate.render("plain", services: services) == "plain")
+    }
+
+    @Test func refusesUnsafeOrUnknownSettings() throws {
+        func refuses(_ change: (inout AppProfile) -> Void) throws {
+            var profile = try AppProfile.decode(Self.minimal)
+            change(&profile)
+            #expect(throws: (any Error).self) { try profile.validate() }
+        }
+        try refuses { $0.id = "WordPress!" }
+        try refuses { $0.id = "wordpress" }                       // a built-in app
+        try refuses { $0.container.image = "bad image; rm -rf /" }
+        try refuses { $0.container.port = 0 }
+        try refuses { $0.container.memoryMB = 100_000 }
+        try refuses { $0.container.volumes = [.init(name: "data", path: "../etc")] }
+        try refuses { $0.container.needs = ["mysql"] }
+        try refuses { $0.container.afterStart = "anything" }
+        try refuses { $0.container.environment = ["X": "{{secret.missing}}"] }
+        try refuses { $0.container.environment = ["X": "{{nope}}"] }
+        try refuses { $0.schema = 99 }
+    }
+
+    // MARK: - docker-compose.yml
+
+    static let compose = """
+        services:
+          app:
+            image: ghcr.io/example/notes:2.1
+            ports: ["8080:3000"]
+            mem_limit: 2g
+            volumes:
+              - notes-data:/app/data
+              - ./uploads:/app/uploads
+              - /etc/localtime:/etc/localtime:ro
+            environment:
+              DATABASE_URL: postgres://notes:pw@db:5432/notes
+              REDIS_HOST: cache
+              SECRET: ${SECRET}
+            env_file: .env
+          db:
+            image: postgres:16-alpine
+          cache:
+            image: redis:7
+          worker:
+            image: ghcr.io/example/notes-worker:2.1
+        volumes:
+          notes-data:
+        """
+
+    @Test func importsComposeIntoADraft() throws {
+        let draft = try ComposeImporter.draft(fromCompose: Self.compose)
+        let c = draft.profile.container
+        #expect(draft.profile.id == "notes")
+        #expect(c.image == "ghcr.io/example/notes:2.1" && c.port == 3000 && c.memoryMB == 2048)
+        #expect(c.needs == ["valkey", "postgresql"] || c.needs == ["postgresql", "valkey"])
+        #expect(c.volumes == [.init(name: "notes-data", path: "/app/data")])
+        #expect(c.folders == [.init(name: "uploads", path: "/app/uploads")])
+        #expect(c.environment?["DATABASE_URL"] == "postgres://notes:pw@{{postgres.host}}:5432/notes")
+        #expect(c.environment?["REDIS_HOST"] == "{{valkey.host}}")
+        #expect(draft.notes.contains { $0.contains("worker") })
+        #expect(draft.notes.contains { $0.contains("SECRET") })
+        #expect(draft.notes.contains { $0.contains("env_file") })
+    }
+
+    @Test func composeShapes() throws {
+        #expect(ComposeImporter.ports(of: ["ports": [["target": 80, "published": 8080]]]) == [80])
+        #expect(ComposeImporter.ports(of: ["ports": ["127.0.0.1:9000:9001/tcp"]]) == [9001])
+        #expect(ComposeImporter.environmentPairs(["A=1", "B"]).map { "\($0.0)=\($0.1)" } == ["A=1", "B="])
+        #expect(ComposeImporter.imageBase("docker.io/library/postgres:16") == "postgres")
+        #expect(ComposeImporter.imageBase("localhost:5000/app") == "localhost:5000/app")
+        #expect(ComposeImporter.memory(of: ["mem_limit": "512m"]) == 512)
+        #expect(ComposeImporter.memory(of: ["deploy": ["resources": ["limits": ["memory": "64M"]]]]) == 256)
+        #expect(throws: (any Error).self) { try ComposeImporter.draft(fromCompose: "services:\n  db:\n    image: postgres\n") }
+        #expect(throws: (any Error).self) { try ComposeImporter.draft(fromCompose: "name: nothing\n") }
+    }
+}

@@ -1,0 +1,6 @@
+// Which features this build includes. `scripts/make-edition` writes a cut-down list (and removes
+// the code of features it leaves out).
+//   SIGN_IN          Sign-in (Authelia) in front of websites
+//   TEST_ADDRESSES   "Just on this Mac" test addresses, written into /etc/hosts
+//   DNS_SERVER       AdGuard Home, a DNS server for the network
+MACSERV_FEATURES = SIGN_IN TEST_ADDRESSES DNS_SERVER

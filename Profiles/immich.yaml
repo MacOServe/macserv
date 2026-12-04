@@ -1,0 +1,34 @@
+# Immich: photos and videos. Just its server: its database (with pgvector, for search) in
+# PostgreSQL and its job queue in Valkey on this Mac, and the photos in a folder on this Mac. Its
+# machine-learning part (faces, searching by what's in a photo) is a separate service and is
+# switched off. It sets up its database on the first start; MacServ then makes the administrator.
+schema: 1
+id: immich
+name: Immich
+summary: "Back up and browse your photos and videos, with apps for phones. Uses PostgreSQL and Valkey on this Mac."
+symbol: photo.on.rectangle.angled
+address_prompt: photos.example.com
+fields: [admin_email, admin_password]
+next_steps: "Log in with the email and password you chose, then add people in Administration › Users. Install the Immich app on phones and enter this site's address to back up photos. The photos are in a folder on this Mac (Show Files), and Immich's database is in PostgreSQL: back up both. Face recognition and searching by what's in a photo are off: they need Immich's machine-learning service, which MacServ doesn't run yet."
+health_path: /api/server/ping
+container:
+  image: ghcr.io/immich-app/immich-server:v3
+  port: 2283
+  memory_mb: 3072
+  cpus: 4
+  folders:
+    - { name: "", path: /data }
+  needs: [postgresql, valkey]
+  postgres_extensions: [vector, cube, earthdistance, pg_trgm, unaccent, uuid-ossp]
+  postgres_extension_formula: pgvector
+  ready: { path: /api/server/ping, contains: pong, seconds: 900 }
+  after_start: immich
+  environment:
+    DB_URL: "{{postgres.url}}"
+    DB_VECTOR_EXTENSION: pgvector
+    REDIS_HOSTNAME: "{{valkey.host}}"
+    REDIS_PORT: "{{valkey.port}}"
+    REDIS_PASSWORD: "{{valkey.password}}"
+    REDIS_DBINDEX: "{{valkey.database}}"
+    IMMICH_TRUSTED_PROXIES: "{{mac.host}}"
+    TZ: "{{mac.timezone}}"

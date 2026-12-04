@@ -1,0 +1,258 @@
+import Foundation
+
+/// A certificate MacServ looks after, for websites now and other services later.
+struct ManagedCertificate: Codable, Equatable, Sendable, Identifiable {
+    enum Kind: String, Codable, Sendable {
+        /// Made and signed by MacServ: fine for testing, but browsers warn unless it's trusted.
+        case selfSigned
+        /// A request (CSR) waiting for a certificate authority to sign it.
+        case request
+        /// Signed by a certificate authority, from a request MacServ made.
+        case signed
+        /// Brought in from elsewhere, with its private key.
+        case imported
+        /// Issued and renewed automatically by Let's Encrypt.
+        case letsEncrypt
+
+        var title: String {
+            switch self {
+            case .selfSigned: "Self-signed"
+            case .request: "Waiting for signed certificate"
+            case .signed: "Signed by a certificate authority"
+            case .imported: "Imported"
+            case .letsEncrypt: "Let's Encrypt"
+            }
+        }
+    }
+
+    var id = UUID()
+    var name = ""
+    var kind = Kind.selfSigned
+    var domains: [String] = []
+    /// Let's Encrypt only.
+    var email = ""
+    var useStagingServer = false
+
+    /// Ready to use in a website (it has a certificate, not just a request or a pending issue).
+    var isUsable: Bool { kind != .request }
+
+    var shortID: String { String(id.uuidString.prefix(8)).lowercased() }
+
+    var displayName: String { name.isEmpty ? (domains.first ?? "Certificate") : name }
+
+    static func validate(domains: [String], allowWildcards: Bool) throws {
+        guard !domains.isEmpty else { throw MacServError("Enter at least one domain name.") }
+        guard domains.count <= 100 else { throw MacServError("A certificate can have at most 100 names.") }
+        for domain in domains {
+            let wildcard = domain.hasPrefix("*.")
+            if wildcard, !allowWildcards {
+                throw MacServError("Let's Encrypt can't issue “\(domain)” this way: wildcard names need a DNS check, which MacServ doesn't do yet.")
+            }
+            guard WebSite.isHostName(wildcard ? String(domain.dropFirst(2)) : domain) else {
+                throw MacServError("“\(domain)” isn't a valid domain name.")
+            }
+        }
+    }
+
+    static func validate(email: String) throws {
+        guard email.range(of: #"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"#, options: .regularExpression) != nil else {
+            throw MacServError("Enter a valid email address. Let's Encrypt uses it for account recovery.")
+        }
+    }
+
+    static func validate(name: String) throws {
+        guard name.count <= 64, !ApacheSettings.containsUnsafeCharacters(name), !name.contains("/") else {
+            throw MacServError("Use a name of up to 64 characters, without quotes or slashes.")
+        }
+    }
+}
+
+/// Where certificate files live. Each certificate has its own root-owned folder; private keys
+/// are readable by root only (Apache reads them before it switches to _www).
+enum CertificatePaths {
+    static var directory: String { MSConstants.rootConfigDirectory + "/certificates" }
+
+    static func folder(_ id: UUID) -> String { "\(directory)/\(id.uuidString)" }
+    static func certificate(_ id: UUID) -> String { folder(id) + "/cert.pem" }
+    static func key(_ id: UUID) -> String { folder(id) + "/key.pem" }
+    static func request(_ id: UUID) -> String { folder(id) + "/request.csr" }
+    static func legoScript(_ id: UUID) -> String { folder(id) + "/lego.sh" }
+    static func legoData(_ id: UUID) -> String { folder(id) + "/acme" }
+
+    /// MacServ's own self-signed certificate, used for HTTPS requests that match no website
+    /// when the default website has no certificate of its own.
+    static var fallbackFolder: String { directory + "/fallback" }
+    static var fallbackCertificate: String { fallbackFolder + "/cert.pem" }
+    static var fallbackKey: String { fallbackFolder + "/key.pem" }
+
+    /// Let's Encrypt fetches http://<domain>/.well-known/acme-challenge/<token> from here.
+    static var acmeWebroot: String { MSConstants.rootConfigDirectory + "/acme" }
+    static var acmeChallengeDirectory: String { acmeWebroot + "/.well-known/acme-challenge" }
+
+    static func issueLabel(_ certificate: ManagedCertificate) -> String {
+        MSConstants.managedLabelPrefix + "cert-\(certificate.shortID)-issue"
+    }
+
+    static func renewLabel(_ certificate: ManagedCertificate) -> String {
+        MSConstants.managedLabelPrefix + "cert-\(certificate.shortID)-renew"
+    }
+}
+
+/// What a certificate file says about itself.
+struct CertificateInfo: Equatable, Sendable {
+    var subject = ""
+    var issuer = ""
+    var names: [String] = []
+    var notAfter: Date?
+
+    var isSelfSigned: Bool { !subject.isEmpty && subject == issuer }
+
+    func daysLeft(from now: Date = Date()) -> Int? {
+        notAfter.map { Int(($0.timeIntervalSince(now) / 86_400).rounded(.down)) }
+    }
+
+    /// Whether the certificate covers a host name, including through a wildcard.
+    func covers(_ host: String) -> Bool {
+        let host = host.lowercased()
+        return names.contains { name in
+            let name = name.lowercased()
+            if name.hasPrefix("*.") {
+                let suffix = name.dropFirst(1)  // ".example.com"
+                return host.hasSuffix(suffix) && !host.dropLast(suffix.count).contains(".")
+            }
+            return name == host
+        }
+    }
+
+    /// Parses `openssl x509 -noout -subject -issuer -enddate -ext subjectAltName -nameopt RFC2253 -dateopt iso_8601`.
+    static func parse(_ text: String) -> CertificateInfo {
+        var info = CertificateInfo()
+        var inNames = false
+        for raw in text.split(separator: "\n", omittingEmptySubsequences: true) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("subject=") {
+                info.subject = String(line.dropFirst("subject=".count))
+            } else if line.hasPrefix("issuer=") {
+                info.issuer = String(line.dropFirst("issuer=".count))
+            } else if line.hasPrefix("notAfter=") {
+                info.notAfter = parseDate(String(line.dropFirst("notAfter=".count)))
+            } else if line.hasPrefix("X509v3 Subject Alternative Name") {
+                inNames = true
+            } else if inNames {
+                info.names = line.split(separator: ",").compactMap { entry in
+                    let entry = entry.trimmingCharacters(in: .whitespaces)
+                    if entry.hasPrefix("DNS:") { return String(entry.dropFirst(4)) }
+                    if entry.hasPrefix("IP Address:") { return String(entry.dropFirst(11)) }
+                    return nil
+                }
+                inNames = false
+            }
+        }
+        if info.names.isEmpty, let cn = info.subject.split(separator: ",").first(where: { $0.hasPrefix("CN=") }) {
+            info.names = [String(cn.dropFirst(3))]
+        }
+        return info
+    }
+
+    /// "2028-12-02 13:00:00Z"
+    static func parseDate(_ text: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss'Z'"
+        return formatter.date(from: text.trimmingCharacters(in: .whitespaces))
+    }
+}
+
+/// The shell script launchd runs (as root) to get and renew a Let's Encrypt certificate with lego.
+///
+/// - `issue`: get the certificate now.
+/// - `renew`: run daily; lego only renews when the certificate is due.
+/// - `force`: renew now, whether due or not.
+///
+/// After a new certificate arrives, the script copies it to cert.pem and key.pem and gives Apache
+/// a graceful restart. Its last line is always "MACSERV-RESULT ok" or "MACSERV-RESULT failed",
+/// which the app watches for.
+enum LegoScript {
+    static let resultMarker = "MACSERV-RESULT"
+
+    /// `folder`, `legoData` and `webroot` are only overridden by tests.
+    static func render(
+        _ certificate: ManagedCertificate, lego: String, apacheLabel: String,
+        folder: String? = nil, legoData: String? = nil, webroot: String? = nil
+    ) -> String {
+        let folder = folder ?? CertificatePaths.folder(certificate.id)
+        let legoData = legoData ?? CertificatePaths.legoData(certificate.id)
+        let webroot = webroot ?? CertificatePaths.acmeWebroot
+        let domains = certificate.domains.map { "--domains \(quote($0))" }.joined(separator: " ")
+        let server = certificate.useStagingServer ? "letsencrypt-staging" : "letsencrypt"
+        return """
+            #!/bin/sh
+            # Generated by MacServ. Don't edit this file: MacServ rewrites it whenever the certificate changes.
+            DIR=\(quote(folder))
+            ACME=\(quote(legoData))
+            export LEGO_LOG_FORMAT=text
+
+            run_lego() {
+                \(quote(lego)) run --accept-tos --email \(quote(certificate.email)) --server \(server) \\
+                    --path "$ACME" --cert.name macserv --key-type EC256 \\
+                    --http --http.webroot \(quote(webroot)) \\
+                    \(domains) "$@"
+            }
+
+            # lego's own files, wherever its version keeps them.
+            lego_file() {
+                /usr/bin/find "$ACME" -type f -name "$1" 2>/dev/null | /usr/bin/head -n 1
+            }
+
+            install_certificate() {
+                crt=$(lego_file macserv.crt)
+                key=$(lego_file macserv.key)
+                if [ -z "$crt" ] || [ -z "$key" ]; then
+                    echo "lego finished, but its certificate files weren't found in $ACME."
+                    return 1
+                fi
+                /usr/bin/install -m 600 "$key" "$DIR/key.pem" || return 1
+                /usr/bin/install -m 644 "$crt" "$DIR/cert.pem" || return 1
+                echo "Installed the new certificate."
+                /bin/launchctl kill SIGUSR1 system/\(apacheLabel) 2>/dev/null
+                return 0
+            }
+
+            fingerprint() {
+                f=$(lego_file macserv.crt)
+                [ -n "$f" ] && /sbin/md5 -q "$f"
+            }
+
+            finish() {
+                if [ "$1" = 0 ]; then echo "\(resultMarker) ok"; else echo "\(resultMarker) failed"; fi
+                exit "$1"
+            }
+
+            echo "$(/bin/date): $1"
+            case "$1" in
+                issue)
+                    run_lego --no-random-sleep && install_certificate
+                    finish $? ;;
+                force)
+                    run_lego --no-random-sleep --renew-force && install_certificate
+                    finish $? ;;
+                renew)
+                    before=$(fingerprint)
+                    run_lego || finish 1
+                    if [ "$(fingerprint)" != "$before" ]; then install_certificate; finish $?; fi
+                    echo "Not due for renewal yet."
+                    finish 0 ;;
+                *)
+                    echo "Usage: $0 issue|renew|force"
+                    finish 2 ;;
+            esac
+
+            """
+    }
+
+    /// Single-quotes for sh. Values are validated (domains, email, fixed paths), but quote anyway.
+    static func quote(_ value: String) -> String {
+        "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+}
