@@ -98,7 +98,7 @@ struct FileSharingSpecTests {
         staff.level = .none
         try apply(staff)
         #expect(try current(folder).isEmpty)
-        #expect(try !run("/bin/ls", ["-lde", folder + "/sub/file.txt"]).contains("staff"))
+        #expect(try !run("/bin/ls", ["-lde", folder + "/sub/file.txt"]).contains("group:staff"))
         #expect(try run("/bin/ls", ["-lde", folder]).contains("group:everyone deny delete"))
     }
 }
