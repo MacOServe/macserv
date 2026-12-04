@@ -18,6 +18,8 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     # The features in Config/Edition.xcconfig.
     SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(MACSERV_FEATURES)"
+    # Apple silicon only (the README and the Homebrew cask say so); newer Xcodes default to universal.
+    ARCHS: arm64
 
 # Reading YAML (app profiles and docker-compose.yml files). Pinned to an exact release.
 packages:
