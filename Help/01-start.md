@@ -16,5 +16,6 @@ MacServ turns a Mac into a server for websites, databases, file sharing and more
 
 ## Tips
 
+- If you use Homebrew, you can install and update MacServ with it: in Terminal, `brew tap macoserve/tap`, `brew trust macoserve/tap`, then `brew install --cask macserv`. Later versions arrive with `brew upgrade --cask macserv`.
 - Keep MacServ in your Applications folder. Moving it later means approving the helper again.
 - Overview shows everything at a glance, with alerts at the top.

@@ -4,7 +4,7 @@ A Mac-native admin app that brings back much of macOS Server — web hosting, da
 
 - **Website and help:** [macoserve.github.io](https://macoserve.github.io/)
 - **App profiles** (more apps for MacServ, which anyone can add to): [MacOServe/macserv-apps](https://github.com/MacOServe/macserv-apps)
-- **Download:** [Releases](https://github.com/MacOServe/macserv/releases) (public beta)
+- **Download:** [Releases](https://github.com/MacOServe/macserv/releases) (public beta), or install with [Homebrew](#with-homebrew)
 
 <img src="Help/images/overview.png" alt="MacServ's Overview: services, alerts and this Mac at a glance" width="820">
 
@@ -16,6 +16,18 @@ A Mac-native admin app that brings back much of macOS Server — web hosting, da
 
 **Beta builds aren't notarised by Apple yet**, so the first time you open MacServ macOS says it can't check it. Click **Done**, then go to **System Settings › Privacy & Security**, scroll down to the message about MacServ and click **Open Anyway** (you're asked for your password). You only need to do this once per download. (Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/MacServ.app`.) Then allow its helper as below.
 
+### With Homebrew
+
+If you already have [Homebrew](https://brew.sh), you can install MacServ from the [MacOServe tap](https://github.com/MacOServe/homebrew-tap) instead of downloading it:
+
+```sh
+brew tap macoserve/tap
+brew trust macoserve/tap
+brew install --cask macserv
+```
+
+Homebrew asks you to trust a tap before it installs anything from it that isn't Homebrew's own. Then open MacServ from Applications and carry on from step 2 above (the beta still needs **Open Anyway** the first time). Later versions arrive with `brew upgrade --cask macserv`. `brew uninstall --cask macserv` removes the app and its helper but leaves your websites, databases and apps alone; add `--zap` to remove MacServ's own settings, caches and logs too.
+
 Requires an Apple silicon Mac with macOS 15 or later (containers need macOS 26). Server software comes from [Homebrew](https://brew.sh), and MacServ installs and updates it.
 
 ### Making a release
@@ -23,6 +35,8 @@ Requires an Apple silicon Mac with macOS 15 or later (containers need macOS 26).
 `scripts/make-release.sh` builds a Release copy and puts it on a disk image (`build/MacServ-<version>.dmg`) with a shortcut to Applications. A drag-to-install disk image suits MacServ better than a `.pkg`: the helper is registered by the app itself (SMAppService) the first time it runs, so an installer would add an administrator password prompt and nothing else.
 
 For other people's Macs, sign with a Developer ID and notarise: `DEVELOPER_ID_TEAM=<team id> NOTARY_PROFILE=<notarytool profile> scripts/make-release.sh`. Both come from your environment; nothing secret is stored in the repository.
+
+After publishing a release on GitHub, update the Homebrew cask: the steps are in the [tap's README](https://github.com/MacOServe/homebrew-tap#releasing-a-new-version).
 
 ## Building
 
