@@ -108,6 +108,28 @@ struct ProfileTests {
         #expect(draft.notes.contains { $0.contains("env_file") })
     }
 
+    @Test func composeNotesSettingsItCantCarryOver() throws {
+        let compose = """
+            services:
+              app:
+                image: ghcr.io/example/app:1
+                ports: ["8080:80"]
+                command: ["serve", "--port", "80"]
+                user: "1000:1000"
+                extra_hosts: ["db.local:10.0.0.5"]
+                privileged: true
+                volumes: ["data:/data"]
+            """
+        let notes = try ComposeImporter.draft(fromCompose: compose).notes
+        for key in ["command", "user", "extra_hosts", "privileged"] {
+            #expect(notes.contains { $0.hasPrefix("Its \(key): setting isn't carried over") }, "no note for \(key)")
+        }
+        #expect(!notes.contains { $0.contains("entrypoint") || $0.contains("cap_add") })
+        // A plain service gets none of these notes.
+        let plain = try ComposeImporter.draft(fromCompose: "services:\n  app:\n    image: nginx\n    ports: [\"80:80\"]\n    volumes: [\"d:/d\"]\n").notes
+        #expect(!plain.contains { $0.contains("isn't carried over") })
+    }
+
     @Test func composeShapes() throws {
         #expect(ComposeImporter.ports(of: ["ports": [["target": 80, "published": 8080]]]) == [80])
         #expect(ComposeImporter.ports(of: ["ports": ["127.0.0.1:9000:9001/tcp"]]) == [9001])

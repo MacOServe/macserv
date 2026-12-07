@@ -16,6 +16,24 @@ enum ComposeImporter {
     static let postgresImages = ["postgres", "postgis", "pgvector", "immich-app/postgres", "bitnami/postgresql"]
     static let valkeyImages = ["redis", "valkey", "keydb", "bitnami/redis"]
 
+    /// Compose settings with no equivalent in a profile, and what that means for the app.
+    static let unsupportedSettings: KeyValuePairs<String, String> = [
+        "command": "the image's own command is used. If the app needs these arguments, it may not start.",
+        "entrypoint": "the image's own entrypoint is used. If the app needs this one, it may not start.",
+        "user": "the container runs as the image's own user, which may not be able to write to its volumes.",
+        "working_dir": "the image's own working folder is used.",
+        "extra_hosts": "containers can't be given extra /etc/hosts entries. Use a {{placeholder}} address in the environment instead.",
+        "network_mode": "each app has its own network address; it can't share this Mac's or another container's.",
+        "privileged": "containers can't be given extra privileges.",
+        "cap_add": "containers can't be given extra capabilities.",
+        "devices": "this Mac's devices can't be passed to a container.",
+        "tmpfs": "use a volume instead if the app needs a writable folder there.",
+        "sysctls": "kernel settings can't be changed for one container.",
+        "healthcheck": "use the profile's ready check if the app takes a while to start.",
+        "secrets": "compose secrets files aren't read. Use the profile's secrets and {{secret.NAME}} instead.",
+        "configs": "compose config files aren't read. Mount a folder instead, or set values in environment.",
+    ]
+
     static func draft(fromCompose text: String, id suggestedID: String? = nil) throws -> Draft {
         guard let root = try Yams.load(yaml: text) as? [String: Any], let services = root["services"] as? [String: Any], !services.isEmpty else {
             throw MacServError("This doesn't look like a docker-compose.yml: it has no services.")
@@ -94,6 +112,11 @@ enum ComposeImporter {
             environment[key] = value
         }
         if service["env_file"] != nil { notes.append("Its env_file isn't read: copy the variables it needs into environment.") }
+        // Settings a profile can't express: say so, rather than leave them out silently, so an app
+        // that depends on one doesn't import cleanly and then fail.
+        for (key, reason) in unsupportedSettings where service[key] != nil {
+            notes.append("Its \(key): setting isn't carried over: \(reason)")
+        }
 
         let id = suggestedID ?? String(imageBase(image).split(separator: "/").last ?? "app").lowercased().filter { $0.isLetter || $0.isNumber || $0 == "-" }
         var profile = AppProfile(
