@@ -22,7 +22,8 @@ xcodegen generate --quiet
 set -- -project MacServ.xcodeproj -scheme MacServ -configuration Release -derivedDataPath "$BUILD_DIR"
 if [ -n "${DEVELOPER_ID_TEAM:-}" ]; then
     set -- "$@" DEVELOPMENT_TEAM="$DEVELOPER_ID_TEAM" CODE_SIGN_STYLE=Manual \
-        CODE_SIGN_IDENTITY="Developer ID Application" OTHER_CODE_SIGN_FLAGS=--timestamp
+        CODE_SIGN_IDENTITY="Developer ID Application" OTHER_CODE_SIGN_FLAGS=--timestamp \
+        CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO   # else Xcode adds get-task-allow, which notarisation rejects
 else
     echo "No DEVELOPER_ID_TEAM: signing with your local settings (Config/Signing.local.xcconfig) or ad-hoc."
     echo "That's fine for your own Macs; other people's Macs need a Developer ID build."

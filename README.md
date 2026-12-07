@@ -14,7 +14,7 @@ A Mac-native admin app that brings back much of macOS Server — web hosting, da
 2. Open MacServ. Its setup assistant installs Homebrew's command line tools if needed, and asks you to allow MacServ's helper in **System Settings › General › Login Items & Extensions**.
 3. Choose **Help › MacServ Help** for common tasks: hosting a website, HTTPS, databases, sharing folders, Time Machine, containers, scheduled tasks, keeping the server running, and reaching it from the internet.
 
-**Beta builds aren't notarised by Apple yet**, so the first time you open MacServ macOS says it can't check it. Click **Done**, then go to **System Settings › Privacy & Security**, scroll down to the message about MacServ and click **Open Anyway** (you're asked for your password). You only need to do this once per download. (Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/MacServ.app`.) Then allow its helper as below.
+MacServ is signed with a Developer ID and notarised by Apple, so it opens like any other app. Then allow its helper as below.
 
 ### With Homebrew
 
@@ -26,7 +26,7 @@ brew trust macoserve/tap
 brew install --cask macserv
 ```
 
-Homebrew asks you to trust a tap before it installs anything from it that isn't Homebrew's own. Then open MacServ from Applications and carry on from step 2 above (the beta still needs **Open Anyway** the first time). Later versions arrive with `brew upgrade --cask macserv`. `brew uninstall --cask macserv` removes the app and its helper but leaves your websites, databases and apps alone; add `--zap` to remove MacServ's own settings, caches and logs too.
+Homebrew asks you to trust a tap before it installs anything from it that isn't Homebrew's own. Then open MacServ from Applications and carry on from step 2 above. Later versions arrive with `brew upgrade --cask macserv`. `brew uninstall --cask macserv` removes the app and its helper but leaves your websites, databases and apps alone; add `--zap` to remove MacServ's own settings, caches and logs too.
 
 Requires an Apple silicon Mac with macOS 15 or later (containers need macOS 26). Server software comes from [Homebrew](https://brew.sh), and MacServ installs and updates it.
 
@@ -36,7 +36,7 @@ Set `MARKETING_VERSION` in `project.yml` first (a beta is `1.2.0-beta.1`) and pu
 
 `scripts/make-release.sh` builds a Release copy and puts it on a disk image (`build/MacServ-<version>.dmg`) with a shortcut to Applications. A drag-to-install disk image suits MacServ better than a `.pkg`: the helper is registered by the app itself (SMAppService) the first time it runs, so an installer would add an administrator password prompt and nothing else.
 
-For other people's Macs, sign with a Developer ID and notarise: `DEVELOPER_ID_TEAM=<team id> NOTARY_PROFILE=<notarytool profile> scripts/make-release.sh`. Both come from your environment; nothing secret is stored in the repository.
+Releases are signed with a Developer ID and notarised (a build for other people's Macs needs both): `DEVELOPER_ID_TEAM=<team id> NOTARY_PROFILE=<notarytool profile> scripts/make-release.sh`. Both come from your environment; nothing secret is stored in the repository.
 
 After publishing a release on GitHub, update the Homebrew cask: the steps are in the [tap's README](https://github.com/MacOServe/homebrew-tap#releasing-a-new-version).
 
@@ -65,7 +65,7 @@ DEVELOPMENT_TEAM = ABCDE12345
 CODE_SIGN_IDENTITY = Apple Development
 ```
 
-A free Apple ID "Personal Team" (Xcode › Settings › Accounts) is enough for development. The app and helper then pin each other to that team, and the approval survives rebuilds. Distributing to other Macs needs a paid Developer Program membership for a Developer ID certificate and notarisation.
+A free Apple ID "Personal Team" (Xcode › Settings › Accounts) is enough for development. The app and helper then pin each other to that team, and the approval survives rebuilds. Distributing to other Macs needs a paid Developer Program membership for a Developer ID certificate and notarisation (the release script drives both, see Making a release).
 
 If Xcode reports the certificate as invalid ("0 valid identities"), the Mac is probably missing Apple's current intermediate certificate, [Apple WWDR G3](https://www.apple.com/certificateauthority/). Download it and double-click it to add it to the login keychain.
 
