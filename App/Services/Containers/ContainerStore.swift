@@ -213,11 +213,13 @@ final class ContainerStore {
         }
         var arguments = ["system", "start", "--enable-kernel-install"]
         if let installRoot { arguments += ["--install-root", installRoot] }
-        do {
-            try await run(arguments, timeout: .seconds(90))
-        } catch {
-            // One more go from a clean slate.
+        let started = (try? await run(arguments, timeout: .seconds(90))) != nil
+        let responding = started ? await serviceResponds() : false
+        if !responding {
+            // One more go from a clean slate, without any network whose saved state an unclean
+            // shutdown left unreadable (container-apiserver fails every start until it's gone).
             try await unloadServices()
+            setAsideUnreadableNetworks()
             try await run(arguments, timeout: .seconds(90))
         }
         guard await serviceResponds() else {
@@ -225,6 +227,26 @@ final class ContainerStore {
         }
         // What exists (containers, volumes) wasn't known while they were stopped.
         await refresh()
+    }
+
+    /// See `ContainerNetworkRepair`. The folders go to MacServ's own settings folder, in
+    /// container-quarantine, and the Activity log says which, since networks other than
+    /// `default` need making again (in their original mode) before containers using them start.
+    private func setAsideUnreadableNetworks() {
+        let root = appRoot
+        let names = ContainerNetworkRepair.unreadableNetworks(appRoot: root)
+        guard !names.isEmpty else { return }
+        let quarantine = SettingsFile.directory.appendingPathComponent("container-quarantine").path
+        do {
+            let moved = try ContainerNetworkRepair.setAside(names, appRoot: root, quarantine: quarantine)
+            activity.add("Containers", "Set aside network state that couldn't be read (\(moved.joined(separator: ", "))), probably left by an unclean shutdown. It's in \(quarantine).", isError: true)
+            let others = moved.filter { $0 != "default" }
+            if !others.isEmpty {
+                activity.add("Containers", "Make the network\(others.count == 1 ? "" : "s") \(others.joined(separator: ", ")) again (Containers, then Networks) before starting the containers that use \(others.count == 1 ? "it" : "them").")
+            }
+        } catch {
+            activity.add("Containers", "Couldn't set aside unreadable network state: \(error.localizedDescription)", isError: true)
+        }
     }
 
     private func serviceIsLoaded() async -> Bool {

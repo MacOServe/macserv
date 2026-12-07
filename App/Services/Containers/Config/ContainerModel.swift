@@ -387,6 +387,48 @@ struct ContainerNetwork: Equatable, Sendable, Identifiable {
     }
 }
 
+/// `container` keeps each network's definition in `<app root>/networks/<name>/entity.json`. An
+/// unclean shutdown (a power cut, a crash) can leave that file empty or half-written, and then
+/// container-apiserver fails every start ("entity already exist") until it's moved away. The
+/// built-in `default` network is recreated when the services start; others have to be made again.
+enum ContainerNetworkRepair {
+    /// Networks whose entity.json is there but isn't readable JSON. Only folders named like a
+    /// network are looked at, so anything already set aside (`default.corrupted.bak`) is left alone.
+    static func unreadableNetworks(appRoot: String, fileManager: FileManager = .default) -> [String] {
+        let folder = appRoot + "/networks"
+        let names = (try? fileManager.contentsOfDirectory(atPath: folder)) ?? []
+        return names.sorted().filter { name in
+            guard (try? ContainerNetwork.validate(name: name)) != nil else { return false }
+            let entity = folder + "/" + name + "/entity.json"
+            guard let data = fileManager.contents(atPath: entity) else { return false }   // no file: not this problem
+            return (try? JSONSerialization.jsonObject(with: data)) == nil
+        }
+    }
+
+    /// Moves those networks' folders into `quarantine` as `<name>-<date>`, outside `container`'s
+    /// own folders so it doesn't trip over them, and kept in case they're wanted. Returns the
+    /// names moved. Only call this while the container services are unloaded.
+    static func setAside(_ names: [String], appRoot: String, quarantine: String, now: Date = Date(),
+                         fileManager: FileManager = .default) throws -> [String] {
+        guard !names.isEmpty else { return [] }
+        try fileManager.createDirectory(atPath: quarantine, withIntermediateDirectories: true)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let stamp = formatter.string(from: now)
+        var moved: [String] = []
+        for name in names {
+            try ContainerNetwork.validate(name: name)
+            var destination = quarantine + "/\(name)-\(stamp)"
+            var n = 2
+            while fileManager.fileExists(atPath: destination) { destination = quarantine + "/\(name)-\(stamp)-\(n)"; n += 1 }
+            try fileManager.moveItem(atPath: appRoot + "/networks/" + name, toPath: destination)
+            moved.append(name)
+        }
+        return moved
+    }
+}
+
 /// What an image says about itself: where it keeps data (Dockerfile VOLUME) and which ports it
 /// listens on (EXPOSE). Read from the image's OCI config in `container`'s content store, because
 /// `container image inspect` leaves these out.

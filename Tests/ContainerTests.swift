@@ -278,3 +278,51 @@ struct ContainerOptionsTests {
         #expect(usage.containers.active == 1)
     }
 }
+
+struct ContainerNetworkRepairTests {
+    private func appRoot() throws -> String {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("netrepair-\(UUID().uuidString)").path
+        try FileManager.default.createDirectory(atPath: root + "/networks", withIntermediateDirectories: true)
+        return root
+    }
+
+    private func network(_ name: String, entity: String?, in root: String) throws {
+        let folder = root + "/networks/" + name
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try Data("<plist/>".utf8).write(to: URL(fileURLWithPath: folder + "/service.plist"))
+        if let entity { try Data(entity.utf8).write(to: URL(fileURLWithPath: folder + "/entity.json")) }
+    }
+
+    @Test func findsOnlyUnreadableNetworkState() throws {
+        let root = try appRoot()
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        try network("default", entity: "", in: root)                                     // emptied by a power cut
+        try network("apps", entity: #"{"name":"apps","mode":"nat""#, in: root)            // half-written
+        try network("good", entity: #"{"name":"good","mode":"nat"}"#, in: root)
+        try network("nofile", entity: nil, in: root)
+        try network("default.corrupted.bak", entity: "", in: root)                       // set aside before
+        #expect(ContainerNetworkRepair.unreadableNetworks(appRoot: root) == ["apps", "default"])
+        #expect(ContainerNetworkRepair.unreadableNetworks(appRoot: root + "/missing").isEmpty)
+    }
+
+    @Test func setsThemAsideOutsideContainersFolders() throws {
+        let root = try appRoot()
+        let quarantine = root + "-quarantine"
+        defer { try? FileManager.default.removeItem(atPath: root); try? FileManager.default.removeItem(atPath: quarantine) }
+        try network("default", entity: "", in: root)
+        try network("good", entity: "{}", in: root)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let moved = try ContainerNetworkRepair.setAside(["default"], appRoot: root, quarantine: quarantine, now: now)
+        #expect(moved == ["default"])
+        #expect(!FileManager.default.fileExists(atPath: root + "/networks/default"))
+        #expect(FileManager.default.fileExists(atPath: root + "/networks/good/entity.json"))
+        let kept = try FileManager.default.contentsOfDirectory(atPath: quarantine)
+        #expect(kept.count == 1 && kept[0].hasPrefix("default-"))
+        // A second set-aside at the same moment doesn't overwrite the first.
+        try network("default", entity: "", in: root)
+        _ = try ContainerNetworkRepair.setAside(["default"], appRoot: root, quarantine: quarantine, now: now)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: quarantine).count == 2)
+        // Names that aren't network names are refused, so nothing outside networks/ can be moved.
+        #expect(throws: MacServError.self) { try ContainerNetworkRepair.setAside(["../apiserver"], appRoot: root, quarantine: quarantine) }
+    }
+}
