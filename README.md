@@ -30,44 +30,9 @@ Homebrew asks you to trust a tap before it installs anything from it that isn't 
 
 Requires an Apple silicon Mac with macOS 15 or later (containers need macOS 26). Server software comes from [Homebrew](https://brew.sh), and MacServ installs and updates it.
 
-### Making a release
+## Building and releasing
 
-Set `MARKETING_VERSION` in `project.yml` first (a beta is `1.2.0-beta.1`) and publish the release with the tag `v` plus that version, marked as a pre-release for a beta: MacServ's update check compares that tag with its own version.
-
-`scripts/make-release.sh` builds a Release copy and puts it on a disk image (`build/MacServ-<version>.dmg`) with a shortcut to Applications. A drag-to-install disk image suits MacServ better than a `.pkg`: the helper is registered by the app itself (SMAppService) the first time it runs, so an installer would add an administrator password prompt and nothing else.
-
-Releases are signed with a Developer ID and notarised (a build for other people's Macs needs both): `DEVELOPER_ID_TEAM=<team id> NOTARY_PROFILE=<notarytool profile> scripts/make-release.sh`. Both come from your environment; nothing secret is stored in the repository.
-
-After publishing a release on GitHub, update the Homebrew cask: the steps are in the [tap's README](https://github.com/MacOServe/homebrew-tap#releasing-a-new-version).
-
-## Building
-
-Requirements: macOS 15 or later, Xcode, [Homebrew](https://brew.sh) and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
-
-```sh
-brew install xcodegen
-xcodegen generate          # re-run after adding or removing files
-open MacServ.xcodeproj
-```
-
-The `.xcodeproj` is generated from `project.yml` and isn't checked in.
-
-### Signing
-
-Signing settings come from `Config/Base.xcconfig`. Without anything else the build is ad-hoc signed ("Sign to Run Locally"), which has two drawbacks:
-- the helper can't check who signed the app, so it only accepts the exact build it came with (the app's code hash, read when the helper starts), as anyone can ad-hoc sign a program with MacServ's identifier;
-- macOS withdraws the helper's approval every time the helper is rebuilt, so it needs a **Repair Helper** each time.
-
-To sign with your own team, create `Config/Signing.local.xcconfig`. It's ignored by git, so your Team ID stays out of the repository:
-
-```
-DEVELOPMENT_TEAM = ABCDE12345
-CODE_SIGN_IDENTITY = Apple Development
-```
-
-A free Apple ID "Personal Team" (Xcode › Settings › Accounts) is enough for development. The app and helper then pin each other to that team, and the approval survives rebuilds. Distributing to other Macs needs a paid Developer Program membership for a Developer ID certificate and notarisation (the release script drives both, see Making a release).
-
-If Xcode reports the certificate as invalid ("0 valid identities"), the Mac is probably missing Apple's current intermediate certificate, [Apple WWDR G3](https://www.apple.com/certificateauthority/). Download it and double-click it to add it to the login keychain.
+To build MacServ from source, sign it, or make a release, see [DEVELOPING.md](DEVELOPING.md).
 
 ## How it fits together
 
