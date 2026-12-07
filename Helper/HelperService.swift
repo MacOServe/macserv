@@ -270,13 +270,20 @@ final class HelperService: NSObject, MacServHelperProtocol {
         return entry.pointee.gr_gid
     }
 
-    /// launchd opens the log as the job's user, so the file must exist and belong to them.
-    private static func prepareLogFile(at path: String, owner: String?) throws {
-        let manager = FileManager.default
-        try manager.createDirectory(
+    /// The folder for MacServ's logs. Apache's own configuration check fails if the folder
+    /// named for its error log isn't there, and that check can run before any service has been
+    /// installed (which is what used to create it), so the helper makes it when it starts.
+    static func ensureLogsDirectory() throws {
+        try FileManager.default.createDirectory(
             atPath: MSConstants.logsDirectory, withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o755, .ownerAccountID: 0, .groupOwnerAccountID: 0]
         )
+    }
+
+    /// launchd opens the log as the job's user, so the file must exist and belong to them.
+    private static func prepareLogFile(at path: String, owner: String?) throws {
+        let manager = FileManager.default
+        try ensureLogsDirectory()
         if !manager.fileExists(atPath: path) {
             guard manager.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o640]) else {
                 throw MacServError("Couldn't create the log file “\(path)”.")

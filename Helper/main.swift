@@ -29,6 +29,9 @@ final class HelperListenerDelegate: NSObject, NSXPCListenerDelegate, @unchecked 
     }
 }
 
+// Before anything connects: Apache's configuration check needs this folder to exist.
+try? HelperService.ensureLogsDirectory()
+
 let delegate = HelperListenerDelegate()
 let listener = NSXPCListener(machServiceName: MSConstants.helperLabel)
 // Only accept connections from the MacServ app: pinned to our team when the build has one, and
