@@ -33,13 +33,18 @@ If Xcode reports the certificate as invalid ("0 valid identities"), the Mac is p
 
 ## Making a release
 
-Set `MARKETING_VERSION` in `project.yml` first (a beta is `1.2.0-beta.1`) and publish the release with the tag `v` plus that version, marked as a pre-release for a beta: MacServ's update check compares that tag with its own version.
+Set `MARKETING_VERSION` in `project.yml` first (a beta is `1.2.0-beta.1`).
+<!-- #if ALL_APPS -->
+Publish the release on GitHub with the tag `v` plus that version, marked as a pre-release for a beta: MacServ's update check compares that tag with its own version.
+<!-- #endif -->
 
 `scripts/make-release.sh` builds a Release copy and puts it on a disk image (`build/MacServ-<version>.dmg`) with a shortcut to Applications. A drag-to-install disk image suits MacServ better than a `.pkg`: the helper is registered by the app itself (SMAppService) the first time it runs, so an installer would add an administrator password prompt and nothing else.
 
 Releases are signed with a Developer ID and notarised (a build for other people's Macs needs both): `DEVELOPER_ID_TEAM=<team id> NOTARY_PROFILE=<notarytool profile> scripts/make-release.sh`. Both come from your environment; nothing secret is stored in the repository.
 
+<!-- #if ALL_APPS -->
 After publishing a release on GitHub, update the Homebrew cask: the steps are in the [tap's README](https://github.com/MacOServe/homebrew-tap#releasing-a-new-version).
+<!-- #endif -->
 
 ## Signing and notarising a release (one-time setup)
 

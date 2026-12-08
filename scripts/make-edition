@@ -14,7 +14,7 @@ The edition file (JSON):
 
 DESTINATION is made (or, if it's already an edition, refreshed): everything in it is replaced
 except .git, the edition file and the "keep" files. The copy has no trace of what it leaves out:
-fenced code (#if FEATURE) is removed with unifdef, files that only held a removed feature are
+fenced code (#if FEATURE, or <!-- #if FEATURE --> in Markdown) is removed with unifdef, files that only held a removed feature are
 deleted, and so are the profiles, help topics and edition scripts it doesn't need. Then build it
 and run its tests as usual.
 """
@@ -85,6 +85,9 @@ def main():
         target = os.path.join(destination, relative)
         with open(os.path.join(source, relative), "rb") as f:
             data = f.read()
+        if relative.endswith(".md"):
+            # Fences can also be HTML comments (<!-- #if ALL_APPS -->), which GitHub doesn't show.
+            data = re.sub(rb"(?m)^<!-- *(#if \w+|#else|#endif) *-->$", rb"\1", data)
         if relative.endswith((".swift", ".md")) or relative == "project.yml":
             # -t: plain text, so apostrophes and quotes aren't read as C.
             result = subprocess.run(["/usr/bin/unifdef", "-t", "-B"] + arguments, input=data, capture_output=True)
