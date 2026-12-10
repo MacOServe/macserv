@@ -285,3 +285,98 @@ struct ApacheHTTPSTests {
         }
     }
 }
+
+/// Let's Encrypt checked through a DNS provider: wildcards, and credentials kept out of scripts.
+struct DNSCheckTests {
+    @Test func providersMatchLego() {
+        // Every provider has fields, unique variables, and help; ids are lego's.
+        #expect(Set(DNSProvider.all.map(\.id)).count == DNSProvider.all.count)
+        for provider in DNSProvider.all {
+            #expect(!provider.fields.isEmpty && !provider.help.isEmpty, "\(provider.id)")
+            let hasSecret = provider.fields.contains { $0.secret }
+            #expect(hasSecret, "\(provider.id)")
+            let variablesOK = provider.fields.allSatisfy { $0.variable.range(of: "^[A-Z0-9_]+$", options: .regularExpression) != nil }
+            #expect(variablesOK)
+        }
+        #expect(DNSProvider.named("cloudflare")?.fields.first?.variable == "CF_DNS_API_TOKEN")
+    }
+
+    @Test func secretsGoInFilesNotScripts() throws {
+        let cloudflare = try #require(DNSProvider.named("cloudflare"))
+        #expect(cloudflare.secretFiles(["CF_DNS_API_TOKEN": "s3cret"]).map(\.name) == ["CF_DNS_API_TOKEN"])
+        #expect(cloudflare.environment(settings: [:], folder: "/x/dns") == ["CF_DNS_API_TOKEN_FILE=/x/dns/CF_DNS_API_TOKEN"])
+
+        let route53 = try #require(DNSProvider.named("route53"))
+        let files = route53.secretFiles(["AWS_ACCESS_KEY_ID": "AKIA1", "AWS_SECRET_ACCESS_KEY": "abc/def+g"])
+        #expect(files.map { $0.name } == ["aws-credentials"])
+        #expect(files[0].contents == "[default]\naws_access_key_id = AKIA1\naws_secret_access_key = abc/def+g\n")
+        #expect(route53.environment(settings: ["AWS_REGION": "eu-west-2"], folder: "/x/dns")
+                == ["AWS_REGION=eu-west-2", "AWS_SHARED_CREDENTIALS_FILE=/x/dns/aws-credentials"])
+
+        var certificate = ManagedCertificate(name: "", kind: .letsEncrypt, domains: ["*.example.com", "example.com"], email: "me@example.com")
+        certificate.dnsProvider = "cloudflare"
+        let script = LegoScript.render(certificate, lego: "/opt/homebrew/bin/lego", apacheLabel: "com.macserv.service.apache")
+        #expect(script.contains("--dns 'cloudflare'") && !script.contains("--http"))
+        #expect(script.contains("'CF_DNS_API_TOKEN_FILE=\(CertificatePaths.dnsFolder(certificate.id))/CF_DNS_API_TOKEN'"))
+        #expect(script.contains("--domains '*.example.com'"))
+    }
+
+    @Test func checksValues() throws {
+        let ovh = try #require(DNSProvider.named("ovh"))
+        let secrets = ["OVH_APPLICATION_KEY": "a", "OVH_APPLICATION_SECRET": "b", "OVH_CONSUMER_KEY": "c"]
+        try ovh.validate(settings: ["OVH_ENDPOINT": "ovh-eu"], secrets: secrets)
+        #expect(throws: MacServError.self) { try ovh.validate(settings: [:], secrets: secrets) }
+        #expect(throws: MacServError.self) { try ovh.validate(settings: ["OVH_ENDPOINT": "ovh-eu' --x"], secrets: secrets) }
+        #expect(throws: MacServError.self) { try ovh.validate(settings: ["OVH_ENDPOINT": "ovh-eu"], secrets: secrets.merging(["OVH_CONSUMER_KEY": "c\nd"]) { $1 }) }
+        // Wildcards only with a DNS check.
+        #expect(throws: MacServError.self) { try ManagedCertificate.validate(domains: ["*.example.com"], allowWildcards: false) }
+        try ManagedCertificate.validate(domains: ["*.example.com"], allowWildcards: true)
+        // Certificates saved before DNS checks still load.
+        let old = try JSONDecoder().decode(ManagedCertificate.self, from: Data(#"{"id":"6F0E0C67-55A7-4C55-9E36-1E2B6E1D5C11","name":"","kind":"letsEncrypt","domains":["a.example.com"],"email":"me@example.com","useStagingServer":false}"#.utf8))
+        #expect(old.dnsProvider == nil && old.dnsSettings == nil)
+    }
+
+    /// The script hands lego the credentials' files and the DNS check (a stand-in lego records them).
+    @Test func scriptPassesCredentialFiles() throws {
+        let folder = try scratchFolder()
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let fakeLego = """
+            #!/bin/sh
+            echo "args $*" >> "\(folder)/calls"
+            env | grep -E '_FILE=|AWS_' >> "\(folder)/calls"
+            mkdir -p "\(folder)/acme/certificates"
+            /usr/bin/uuidgen > "\(folder)/acme/certificates/macserv.crt"
+            echo key > "\(folder)/acme/certificates/macserv.key"
+            """
+        try Data(fakeLego.utf8).write(to: URL(fileURLWithPath: "\(folder)/lego"))
+        try run("/bin/chmod", ["755", "\(folder)/lego"])
+        var certificate = ManagedCertificate(name: "", kind: .letsEncrypt, domains: ["*.example.com"], email: "me@example.com")
+        certificate.dnsProvider = "route53"
+        certificate.dnsSettings = ["AWS_REGION": "eu-west-2"]
+        let text = LegoScript.render(certificate, lego: "\(folder)/lego", apacheLabel: "com.macserv.service.test-not-loaded",
+                                     account: nil, folder: folder, legoData: "\(folder)/acme", webroot: "\(folder)/webroot")
+        try Data(text.utf8).write(to: URL(fileURLWithPath: "\(folder)/lego.sh"))
+        let result = try run("/bin/sh", ["\(folder)/lego.sh", "issue"])
+        #expect(result.output.contains("MACSERV-RESULT ok"), "\(result.output)")
+        let calls = try String(contentsOfFile: "\(folder)/calls", encoding: .utf8)
+        #expect(calls.contains("--dns route53") && calls.contains("--domains *.example.com"))
+        #expect(calls.contains("AWS_SHARED_CREDENTIALS_FILE=\(folder)/dns/aws-credentials"))
+        #expect(calls.contains("AWS_REGION=eu-west-2"))
+    }
+
+    /// Real lego accepts the options the script gives it (it stops at the ACME server, which
+    /// isn't there).
+    @Test(.timeLimit(.minutes(1)))
+    func realLegoAcceptsTheOptions() throws {
+        let lego = "/opt/homebrew/opt/lego/bin/lego"
+        guard FileManager.default.isExecutableFile(atPath: lego) else { print("SKIP: no lego"); return }
+        let folder = try scratchFolder()
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let result = try run("/usr/bin/env", ["CF_DNS_API_TOKEN_FILE=\(folder)/token", lego, "run", "--accept-tos", "--email", "me@example.com",
+                                              "--server", "https://127.0.0.1:1/directory", "--path", "\(folder)/acme", "--cert.name", "macserv",
+                                              "--key-type", "EC256", "--dns", "cloudflare", "--domains", "*.example.com"])
+        #expect(result.status != 0)
+        #expect(!result.output.contains("flag provided but not defined") && !result.output.lowercased().contains("incorrect usage"), "\(result.output)")
+        #expect(result.output.contains("127.0.0.1:1"), "\(result.output)")
+    }
+}

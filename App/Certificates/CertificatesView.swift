@@ -12,7 +12,7 @@ struct CertificatesView: View {
     @State private var confirmingDelete: ManagedCertificate?
 
     enum Sheet: String, Identifiable {
-        case selfSigned, letsEncrypt, request, importFiles, addSigned, showRequest
+        case selfSigned, letsEncrypt, request, importFiles, addSigned, showRequest, dnsCredentials
         var id: String { rawValue }
     }
 
@@ -56,6 +56,7 @@ struct CertificatesView: View {
             case .importFiles: ImportSheet()
             case .addSigned: if let selected { AddSignedSheet(certificate: selected) }
             case .showRequest: if let selected { ShowRequestSheet(certificate: selected) }
+            case .dnsCredentials: if let selected { DNSCredentialsSheet(certificate: selected) }
             }
         }
         .confirmationDialog("Delete \(confirmingDelete?.displayName ?? "")?", isPresented: Binding(
@@ -109,6 +110,9 @@ struct CertificatesView: View {
                         }
                     }
                 }
+                if certificate.kind == .letsEncrypt {
+                    LabeledContent("Checked through", value: DNSProvider.named(certificate.dnsProvider).map { "DNS, with \($0.name)" } ?? "The website (HTTP)")
+                }
                 LabeledContent("Used by", value: usedBy.isEmpty ? "No websites" : usedBy.joined(separator: ", "))
             }
             Section {
@@ -136,6 +140,9 @@ struct CertificatesView: View {
             case .letsEncrypt:
                 Button("Renew Now") { run { try await store.renewNow(certificate.id) } }
                     .disabled(store.inProgress.contains(certificate.id))
+                if DNSProvider.named(certificate.dnsProvider) != nil {
+                    Button("Change DNS Credentials…") { sheet = .dnsCredentials }
+                }
             case .selfSigned:
                 Button("Trust on This Mac…") { run { try await store.trustOnThisMac(certificate.id) } }
                     .help("Add it to your login keychain as trusted, so this Mac's browsers accept it without a warning")
@@ -304,28 +311,93 @@ private struct LetsEncryptSheet: View {
     @State private var domains = ""
     @State private var email = ""
     @State private var staging = false
+    /// Empty: checked through the website (HTTP).
+    @State private var providerID = ""
+    @State private var settings: [String: String] = [:]
+    @State private var secrets: [String: String] = [:]
+
+    private var provider: DNSProvider? { DNSProvider.named(providerID) }
 
     var body: some View {
         CertificateSheet(title: "Get a Certificate from Let's Encrypt", actionTitle: "Request",
                          canSubmit: !domainList(domains).isEmpty && !email.isEmpty) {
-            try await model.certificates.requestLetsEncrypt(name: name, domains: domainList(domains), email: email, staging: staging)
+            let dns = provider.map { CertificateStore.DNSCheck(provider: $0, settings: settings, secrets: secrets) }
+            try await model.certificates.requestLetsEncrypt(name: name, domains: domainList(domains), email: email, staging: staging, dns: dns)
         } content: {
             Section {
-                TextField("Domain names", text: $domains, prompt: Text("www.example.com example.com"))
+                TextField("Domain names", text: $domains, prompt: Text(provider == nil ? "www.example.com example.com" : "example.com *.example.com"))
                 TextField("Email", text: $email, prompt: Text("you@example.com"))
                 TextField("Name (optional)", text: $name, prompt: Text("Shown in MacServ only"))
                 Toggle("Use Let's Encrypt's staging server (for testing)", isOn: $staging)
+            }
+            Section {
+                Picker("Check", selection: $providerID) {
+                    Text("Through the website (HTTP)").tag("")
+                    Divider()
+                    ForEach(DNSProvider.all) { Text("Through DNS: \($0.name)").tag($0.id) }
+                }
+                if let provider { DNSCredentialFields(provider: provider, settings: $settings, secrets: $secrets) }
             } footer: {
-                Text("""
+                Text(provider == nil ? """
                     Free, trusted by every browser, and renewed automatically. Let's Encrypt checks each name by \
                     visiting it over plain HTTP, so before you request: each name must point to this Mac in public \
                     DNS, port 80 must reach this Mac from the internet (forward it on your router), and Web must be \
-                    running. The staging server checks the same things without counting against Let's Encrypt's \
-                    limits, but its certificates aren't trusted. By requesting, you accept Let's Encrypt's \
-                    subscriber agreement.
+                    running. For wildcard names (*.example.com), check through DNS instead. The staging server \
+                    checks the same things without counting against Let's Encrypt's limits, but its certificates \
+                    aren't trusted. By requesting, you accept Let's Encrypt's subscriber agreement.
+                    """ : """
+                    Let's Encrypt checks through your DNS provider: lego adds a temporary record for each name, so \
+                    wildcard names (*.example.com) work and nothing has to reach this Mac from the internet. The \
+                    names' DNS must be at \(provider!.name). \(provider!.help) The credentials are kept where only \
+                    the account lego runs as can read them. By requesting, you accept Let's Encrypt's subscriber agreement.
                     """)
                     .foregroundStyle(.secondary)
             }
+        }
+        .onChange(of: providerID) { settings = [:]; secrets = [:] }
+    }
+}
+
+/// A DNS provider's settings and secrets.
+private struct DNSCredentialFields: View {
+    let provider: DNSProvider
+    @Binding var settings: [String: String]
+    @Binding var secrets: [String: String]
+
+    var body: some View {
+        ForEach(provider.fields, id: \.variable) { field in
+            if field.secret {
+                SecureField(field.label, text: Self.binding($secrets, field.variable))
+            } else {
+                TextField(field.label, text: Self.binding($settings, field.variable), prompt: Text(field.placeholder))
+            }
+        }
+    }
+
+    private static func binding(_ values: Binding<[String: String]>, _ key: String) -> Binding<String> {
+        Binding(get: { values.wrappedValue[key] ?? "" }, set: { values.wrappedValue[key] = $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+    }
+}
+
+/// New credentials for a certificate checked through DNS.
+private struct DNSCredentialsSheet: View {
+    let certificate: ManagedCertificate
+    @Environment(AppModel.self) private var model
+    @State private var settings: [String: String] = [:]
+    @State private var secrets: [String: String] = [:]
+
+    var body: some View {
+        if let provider = DNSProvider.named(certificate.dnsProvider) {
+            CertificateSheet(title: "Change \(provider.name) Credentials", actionTitle: "Save", canSubmit: true) {
+                try await model.certificates.updateDNSCheck(certificate.id, settings: settings, secrets: secrets)
+            } content: {
+                Section {
+                    DNSCredentialFields(provider: provider, settings: $settings, secrets: $secrets)
+                } footer: {
+                    Text("Enter them all again: MacServ can't show the ones saved. \(provider.help)").foregroundStyle(.secondary)
+                }
+            }
+            .onAppear { settings = certificate.dnsSettings ?? [:] }
         }
     }
 }

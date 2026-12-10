@@ -4,6 +4,7 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 
 ## 1.1 (in progress)
 
+- **Wildcard certificates from Let's Encrypt.** Choose your DNS provider under **Check** (Cloudflare, Route 53, DigitalOcean, Gandi, GoDaddy, Hetzner, Linode, Namecheap, OVHcloud, Porkbun, deSEC or DNSimple) and Let's Encrypt checks through DNS: one certificate covers `*.example.com`, and it works for servers that port 80 doesn't reach. Credentials are readable only by the account lego runs as.
 - **Fixed:** the web dashboard showed websites that send visitors to HTTPS as up even when they weren't answering, and websites bound to one address as down. It now asks each website as a visitor would.
 - **Full Disk Access, explained.** macOS checks MacServ's helper, not the app, before letting it delete accounts, so earlier advice to give MacServ Full Disk Access didn't help. **Settings › Helper** now shows whether the helper has it, with buttons to open the setting and show the helper to drag in, and so do Apps, Users & Groups and Remove MacServ when macOS refuses. Removing an app now says when its hidden account was left, rather than leaving it quietly.
 - **Removing MacServ can put back macOS's settings:** Power's energy settings to macOS's defaults with no schedule, and macOS's own Apache switched on again for anyone who used it before.

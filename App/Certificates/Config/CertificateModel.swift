@@ -32,6 +32,11 @@ struct ManagedCertificate: Codable, Equatable, Sendable, Identifiable {
     /// Let's Encrypt only.
     var email = ""
     var useStagingServer = false
+    /// Let's Encrypt checks through this DNS provider (`DNSProvider.id`) instead of over HTTP.
+    /// Needed for wildcard names.
+    var dnsProvider: String?
+    /// The provider's settings that aren't secret (a region, an endpoint); secrets are in files.
+    var dnsSettings: [String: String]?
 
     /// Ready to use in a website (it has a certificate, not just a request or a pending issue).
     var isUsable: Bool { kind != .request }
@@ -46,7 +51,7 @@ struct ManagedCertificate: Codable, Equatable, Sendable, Identifiable {
         for domain in domains {
             let wildcard = domain.hasPrefix("*.")
             if wildcard, !allowWildcards {
-                throw MacServError("Let's Encrypt can't issue “\(domain)” this way: wildcard names need a DNS check, which MacServ doesn't do yet.")
+                throw MacServError("Let's Encrypt can only issue “\(domain)” with a DNS check: choose your DNS provider under Check.")
             }
             guard WebSite.isHostName(wildcard ? String(domain.dropFirst(2)) : domain) else {
                 throw MacServError("“\(domain)” isn't a valid domain name.")
@@ -82,6 +87,8 @@ enum CertificatePaths {
     /// runs as root.)
     static let legoAccount = SiteAccounts.name(for: UUID(uuidString: "1E6A0C3B-9D24-4B71-8F5E-2C7A9D3E6B10")!)
     static func legoData(_ id: UUID) -> String { folder(id) + "/acme" }
+    /// The DNS provider's secrets, root's but readable by lego's account only.
+    static func dnsFolder(_ id: UUID) -> String { folder(id) + "/dns" }
 
     /// MacServ's own self-signed certificate, used for HTTPS requests that match no website
     /// when the default website has no certificate of its own.
@@ -192,6 +199,15 @@ enum LegoScript {
         let legoData = legoData ?? CertificatePaths.legoData(certificate.id)
         let webroot = webroot ?? CertificatePaths.acmeWebroot
         let domains = certificate.domains.map { "--domains \(quote($0))" }.joined(separator: " ")
+        // How Let's Encrypt checks: a file on the website, or a TXT record through the DNS provider.
+        let check: String
+        var environment = ""
+        if let provider = DNSProvider.named(certificate.dnsProvider) {
+            check = "--dns \(quote(provider.id))"
+            environment = provider.environment(settings: certificate.dnsSettings ?? [:], folder: folder + "/dns").map { " " + quote($0) }.joined()
+        } else {
+            check = "--http --http.webroot \(quote(webroot))"
+        }
         let server = certificate.useStagingServer ? "letsencrypt-staging" : "letsencrypt"
         return """
             #!/bin/sh
@@ -219,9 +235,9 @@ enum LegoScript {
 
             run_lego() {
                 prepare || return 1
-                as_account /usr/bin/env LEGO_LOG_FORMAT=text \(quote(lego)) run --accept-tos --email \(quote(certificate.email)) --server \(server) \\
+                as_account /usr/bin/env LEGO_LOG_FORMAT=text\(environment) \(quote(lego)) run --accept-tos --email \(quote(certificate.email)) --server \(server) \\
                     --path "$ACME" --cert.name macserv --key-type EC256 \\
-                    --http --http.webroot \(quote(webroot)) \\
+                    \(check) \\
                     \(domains) "$@"
             }
 

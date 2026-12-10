@@ -14,4 +14,5 @@ HTTPS encrypts everything between visitors and your website. You need a certific
 ## Tips
 
 - Let's Encrypt needs your domain name to point at your internet connection, and your router to forward ports 80 and 443 to this Mac. See “Reach your server from the internet”.
+- **One certificate for every name** (`*.example.com`), or a server port 80 doesn't reach: under **Check**, choose your DNS provider (Cloudflare, Route 53, DigitalOcean, Gandi, GoDaddy, Hetzner, Linode, Namecheap, OVHcloud, Porkbun, deSEC or DNSimple) and enter an API token from it. Let's Encrypt then checks through a temporary DNS record instead of visiting the website. The token is kept where only the account lego runs as can read it; when it changes, use **Change DNS Credentials…**.
 - Self-signed certificates make browsers warn visitors. On your own Macs, select the certificate and click **Trust on This Mac**.

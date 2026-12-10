@@ -212,14 +212,24 @@ final class CertificateStore {
 
     // MARK: - Let's Encrypt
 
-    /// Gets a certificate from Let's Encrypt. Let's Encrypt checks each domain by fetching a file
-    /// over plain HTTP (port 80), so each domain must point to this Mac in public DNS, port 80
-    /// must reach it from the internet, and Web must be running.
-    func requestLetsEncrypt(name: String, domains: [String], email: String, staging: Bool) async throws {
+    /// How Let's Encrypt checks a certificate through DNS: the provider and its values.
+    struct DNSCheck: Sendable {
+        var provider: DNSProvider
+        var settings: [String: String] = [:]
+        var secrets: [String: String] = [:]
+    }
+
+    /// Gets a certificate from Let's Encrypt. Without `dns`, Let's Encrypt checks each domain by
+    /// fetching a file over plain HTTP (port 80), so each domain must point to this Mac in public
+    /// DNS, port 80 must reach it from the internet, and Web must be running. With `dns`, lego
+    /// adds a TXT record through the provider instead: wildcards work, and nothing needs to reach
+    /// this Mac.
+    func requestLetsEncrypt(name: String, domains: [String], email: String, staging: Bool, dns: DNSCheck? = nil) async throws {
         try ManagedCertificate.validate(name: name)
-        try ManagedCertificate.validate(domains: domains, allowWildcards: false)
+        try ManagedCertificate.validate(domains: domains, allowWildcards: dns != nil)
         try ManagedCertificate.validate(email: email)
-        guard await SystemChecks.isLaunchdJobLoaded("system/\(Self.apacheLabel)") else {
+        if let dns { try dns.provider.validate(settings: dns.settings, secrets: dns.secrets) }
+        if dns == nil, !(await SystemChecks.isLaunchdJobLoaded("system/\(Self.apacheLabel)")) {
             throw MacServError("Start Web first: Let's Encrypt checks your domains through it.")
         }
         guard let prefix = homebrew.prefix else { throw MacServError("Homebrew isn't installed.") }
@@ -230,9 +240,14 @@ final class CertificateStore {
 
         var certificate = ManagedCertificate(name: name, kind: .letsEncrypt, domains: domains, email: email, useStagingServer: staging)
         certificate.id = UUID()
+        if let dns {
+            certificate.dnsProvider = dns.provider.id
+            certificate.dnsSettings = dns.settings.filter { key, _ in dns.provider.fields.contains { !$0.secret && $0.variable == key } }
+        }
         try await prepareLegoAccount()
         // Readable, so the app can see when cert.pem arrives; lego keeps its own data in a private subfolder.
         try await helper.createDirectory(CertificatePaths.folder(certificate.id))
+        if let dns { try await writeDNSSecrets(dns, for: certificate.id) }
         try await helper.writeFile(CertificatePaths.legoScript(certificate.id),
                                    contents: Data(LegoScript.render(certificate, lego: lego, apacheLabel: Self.apacheLabel).utf8),
                                    mode: 0o700)
@@ -261,6 +276,30 @@ final class CertificateStore {
         try await helper.startDaemon(renew.label)
         await refreshInfo()
         activity.add("Certificates", "Let's Encrypt issued a certificate for \(domains.joined(separator: ", ")). It renews automatically.")
+    }
+
+    /// The DNS provider's secrets, each in a file that root owns and only lego's account can read.
+    private func writeDNSSecrets(_ dns: DNSCheck, for id: UUID) async throws {
+        let folder = CertificatePaths.dnsFolder(id)
+        try await helper.createDirectory(folder, mode: 0o750, group: CertificatePaths.legoAccount)
+        for file in dns.provider.secretFiles(dns.secrets) {
+            try await helper.writeFile(folder + "/" + file.name, contents: Data(file.contents.utf8), mode: 0o640, group: CertificatePaths.legoAccount)
+        }
+    }
+
+    /// New credentials for a certificate checked through DNS (when a token expires or is replaced).
+    func updateDNSCheck(_ id: UUID, settings: [String: String], secrets: [String: String]) async throws {
+        guard var certificate = certificate(id), let provider = DNSProvider.named(certificate.dnsProvider) else { return }
+        try provider.validate(settings: settings, secrets: secrets)
+        guard let prefix = homebrew.prefix else { throw MacServError("Homebrew isn't installed.") }
+        try await writeDNSSecrets(DNSCheck(provider: provider, settings: settings, secrets: secrets), for: id)
+        certificate.dnsSettings = settings.filter { key, _ in provider.fields.contains { !$0.secret && $0.variable == key } }
+        try await helper.writeFile(CertificatePaths.legoScript(id),
+                                   contents: Data(LegoScript.render(certificate, lego: "\(prefix)/bin/lego", apacheLabel: Self.apacheLabel).utf8),
+                                   mode: 0o700)
+        replace(certificate)
+        try save()
+        activity.add("Certificates", "Changed the \(provider.name) credentials for \(certificate.displayName).")
     }
 
     /// lego's hidden account, and the folder for Let's Encrypt's checks, which it writes to.

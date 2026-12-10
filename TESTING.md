@@ -11,6 +11,15 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Let's Encrypt through DNS, and wildcards (branch 1.1, added 2026-12-10)
+
+- [ ] With a domain at Cloudflare (or another listed provider) and a DNS-edit token: request `example.com *.example.com` with Check › Through DNS, on the staging server first: it's issued, and Certificates shows "Checked through: DNS, with Cloudflare".
+- [ ] Then for real: a website at another name under the domain can use it with no warning.
+- [ ] /Library/Application Support/MacServ/certificates/<id>/dns has the token file, owned by root with lego's group, mode 640; lego.sh has the file's path, not the token.
+- [ ] A wildcard name with Check › Through the website says it needs a DNS check.
+- [ ] Change DNS Credentials… with a wrong token, then Renew Now: it fails with the provider's error; with the right one it renews.
+- [ ] Port 80 closed on the router: a DNS-checked certificate still issues and renews.
+
 ### Dashboard checks, Full Disk Access and removing (branch 1.1, added 2026-12-10)
 
 - [ ] Dashboard: a website with HTTPS and Redirect to HTTPS shows up; stop its app (or point it at a folder that errors) and it shows down within a minute. A website bound to one address (Web › Sites › its address) shows up.
