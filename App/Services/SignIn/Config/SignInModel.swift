@@ -27,6 +27,119 @@ enum SignInPaths {
         ("reset", "AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE"),
     ]
     static func secret(_ name: String) -> String { secretsDirectory + "/" + name }
+
+    /// The mail server's password, when Sign-in sends email and the server wants one. Written
+    /// by MacServ when you type it, and never read back.
+    static let emailPasswordFile = "smtp-password"
+    static let emailPasswordVariable = "AUTHELIA_NOTIFIER_SMTP_PASSWORD_FILE"
+}
+
+/// The mail server Authelia sends its messages through (codes for setting up a one-time code
+/// or passkey). Without one, messages go to a file that Sign-in › Codes shows.
+struct SignInEmail: Codable, Equatable, Sendable {
+    enum Security: String, Codable, CaseIterable, Sendable, Identifiable {
+        /// STARTTLS, required (port 587, "submission").
+        case startTLS
+        /// TLS from the start (port 465, "submissions").
+        case tls
+        /// Neither: only for a mail server on this Mac or a network you trust.
+        case none
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .startTLS: "STARTTLS (usually port 587)"
+            case .tls: "TLS (usually port 465)"
+            case .none: "None (a server on this network only)"
+            }
+        }
+        var defaultPort: Int {
+            switch self {
+            case .startTLS: 587
+            case .tls: 465
+            case .none: 25
+            }
+        }
+    }
+
+    var host = ""
+    var port = 587
+    var security = Security.startTLS
+    /// Empty if the server doesn't want a login.
+    var username = ""
+    /// The address messages come from, such as auth@example.com.
+    var sender = ""
+    var senderName = "Sign-in"
+
+    /// Authelia's form, such as submission://smtp.example.com:587.
+    var address: String {
+        let scheme = switch security {
+        case .startTLS: "submission"
+        case .tls: "submissions"
+        case .none: "smtp"
+        }
+        return "\(scheme)://\(host):\(port)"
+    }
+
+    var needsPassword: Bool { !username.isEmpty }
+
+    func validate() throws {
+        guard host.range(of: #"^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$"#, options: .regularExpression) != nil,
+              host.count <= 253 else {
+            throw MacServError("Enter the mail server's name, such as smtp.example.com.")
+        }
+        guard (1...65535).contains(port) else { throw MacServError("The mail server's port is a number from 1 to 65535.") }
+        guard username.count <= 256, !username.contains(where: { $0.isNewline || $0.isASCII && $0.asciiValue! < 32 }) else {
+            throw MacServError("The mail server's user name can't have line breaks.")
+        }
+        guard sender.range(of: #"^[A-Za-z0-9._%+-]+@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$"#, options: .regularExpression) != nil else {
+            throw MacServError("Enter the address messages come from, such as auth@example.com.")
+        }
+        guard !senderName.isEmpty, senderName.count <= 64,
+              !senderName.contains(where: { "<>\"\\,;:@".contains($0) || $0.isNewline }) else {
+            throw MacServError("Use a sender name of up to 64 characters, without < > \" , ; : @.")
+        }
+    }
+
+    /// Sends a test message with curl, with the password (typed again, as MacServ can't read
+    /// the saved one) given on standard input, never as an argument.
+    func sendTest(password: String, to recipient: String) async throws {
+        let email = self
+        try email.validate()
+        guard recipient.range(of: #"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"#, options: .regularExpression) != nil else {
+            throw MacServError("Enter the address to send the test to.")
+        }
+        if email.needsPassword { try SignInEmail.validate(password: password) }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("macserv-mail-\(UUID().uuidString.prefix(8))").path
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let date = DateFormatter()
+        date.locale = Locale(identifier: "en_US_POSIX")
+        date.dateFormat = "EEE, dd MMM yyyy HH:mm:ss Z"
+        let message = [
+            "From: \(email.senderName) <\(email.sender)>", "To: <\(recipient)>", "Subject: Test from MacServ Sign-in",
+            "Date: \(date.string(from: Date()))", "Message-ID: <\(UUID().uuidString)@\(email.sender.split(separator: "@").last ?? "localhost")>",
+            "Content-Type: text/plain; charset=utf-8", "",
+            "This is a test from MacServ. Sign-in can send email through \(email.host).", "",
+        ].joined(separator: "\r\n")
+        try Data(message.utf8).write(to: URL(fileURLWithPath: folder + "/message.txt"))
+
+        let scheme = email.security == .tls ? "smtps" : "smtp"
+        var arguments = ["--silent", "--show-error", "--max-time", "30", "--url", "\(scheme)://\(email.host):\(email.port)",
+                         "--mail-from", email.sender, "--mail-rcpt", recipient, "--upload-file", folder + "/message.txt", "--config", "-"]
+        if email.security == .startTLS { arguments.insert("--ssl-reqd", at: 0) }
+        func quoted(_ text: String) -> String { "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
+        let config = email.needsPassword ? "user = \(quoted(email.username + ":" + password))\n" : ""
+        let result = try await ProcessRunner.run("/usr/bin/curl", arguments, input: Data(config.utf8), timeout: .seconds(45))
+        guard result.exitCode == 0 else {
+            throw MacServError("The mail server didn't take the message: \(result.combinedOutput.trimmingCharacters(in: .whitespacesAndNewlines))")
+        }
+    }
+
+    static func validate(password: String) throws {
+        guard !password.isEmpty, password.count <= 1024, !password.contains(where: \.isNewline) else {
+            throw MacServError("Enter the mail server's password (without line breaks).")
+        }
+    }
 }
 
 enum SignInPorts {
@@ -125,6 +238,8 @@ struct SignInSettings: Codable, Equatable, Sendable {
     /// How long someone stays signed in without using a protected website, and at most.
     var inactivityMinutes = 60
     var sessionHours = 12
+    /// Where Authelia's messages go: a mail server, or (nil) the messages file.
+    var email: SignInEmail?
 
     init() {}
 
@@ -139,10 +254,11 @@ struct SignInSettings: Codable, Equatable, Sendable {
         users = try c.decodeIfPresent([SignInUser].self, forKey: .users) ?? d.users
         inactivityMinutes = try c.decodeIfPresent(Int.self, forKey: .inactivityMinutes) ?? d.inactivityMinutes
         sessionHours = try c.decodeIfPresent(Int.self, forKey: .sessionHours) ?? d.sessionHours
+        email = try c.decodeIfPresent(SignInEmail.self, forKey: .email)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case portalDomain, portalWebsiteID, portalIsTest, portalCertificateID, builtVersion, users, inactivityMinutes, sessionHours
+        case portalDomain, portalWebsiteID, portalIsTest, portalCertificateID, builtVersion, users, inactivityMinutes, sessionHours, email
     }
 
     /// example.com for auth.example.com.
@@ -173,6 +289,7 @@ struct SignInSettings: Codable, Equatable, Sendable {
         guard (5...1440).contains(inactivityMinutes) else { throw MacServError("Sign people out after 5 minutes to 24 hours of not using a website.") }
         guard (1...720).contains(sessionHours) else { throw MacServError("Sign-ins can last 1 hour to 30 days.") }
         guard inactivityMinutes <= sessionHours * 60 else { throw MacServError("The inactivity time can't be longer than the sign-in itself.") }
+        try email?.validate()
         var names = Set<String>()
         for user in users {
             try user.validate()
@@ -261,7 +378,8 @@ enum SignInRenderer {
                 watch: true
             access_control:
               default_policy: 'deny'
-            \(rules.isEmpty ? "  rules: []" : "  rules:\n" + rules.joined(separator: "\n"))
+              rules:
+            \(rules.isEmpty ? Self.denyEverything(settings) : rules.joined(separator: "\n"))
             session:
               inactivity: '\(settings.inactivityMinutes)m'
               expiration: '\(settings.sessionHours)h'
@@ -271,11 +389,48 @@ enum SignInRenderer {
             storage:
               local:
                 path: \(q(layout.database))
-            notifier:
-              filesystem:
-                filename: \(q(layout.messages))
-
+            \(notifier(settings, layout: layout))
             """
+    }
+
+    /// With no websites protected yet, Authelia won't take an empty list of rules with "deny"
+    /// as the default, so one rule says the same thing: nothing under the domain is allowed.
+    static func denyEverything(_ settings: SignInSettings) -> String {
+        let domain = settings.cookieDomain.isEmpty ? "example.invalid" : settings.cookieDomain
+        return """
+                # No websites need sign-in yet.
+                - domain: [\(q(domain)), \(q("*." + domain))]
+                  policy: 'deny'
+            """
+    }
+
+    /// Email through the mail server, or the messages file. Authelia doesn't check the mail
+    /// server when it starts, so Sign-in still works while the server is unreachable.
+    static func notifier(_ settings: SignInSettings, layout: Layout) -> String {
+        guard let email = settings.email else {
+            return """
+                notifier:
+                  filesystem:
+                    filename: \(q(layout.messages))
+
+                """
+        }
+        var lines = [
+            "notifier:",
+            "  disable_startup_check: true",
+            "  smtp:",
+            "    address: \(q(email.address))",
+            "    sender: \(q("\(email.senderName) <\(email.sender)>"))",
+            "    identifier: \(q(settings.portalDomain.isEmpty ? "localhost" : settings.portalDomain))",
+        ]
+        if !email.username.isEmpty {
+            lines.append("    # The password comes from a file named in the environment.")
+            lines.append("    username: \(q(email.username))")
+        }
+        if email.security == .none {
+            lines += ["    disable_require_tls: true", "    disable_starttls: true"]
+        }
+        return lines.joined(separator: "\n") + "\n"
     }
 
     static func users(_ users: [SignInUser]) -> String {

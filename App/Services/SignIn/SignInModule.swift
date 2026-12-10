@@ -58,6 +58,9 @@ final class SignInModule: ServiceModule {
     func daemons(in context: ServiceContext) throws -> [DaemonSpec] {
         var secrets: [String: String] = [:]
         for secret in SignInPaths.secrets { secrets[secret.variable] = SignInPaths.secret(secret.file) }
+        if settings.email?.needsPassword == true {
+            secrets[SignInPaths.emailPasswordVariable] = SignInPaths.secret(SignInPaths.emailPasswordFile)
+        }
         return [
             DaemonSpec(label: autheliaLabel, programArguments: [try binary(in: context), "--config", SignInPaths.config],
                        userName: Self.accountName, groupName: Self.accountName, workingDirectory: SignInPaths.dataDirectory,
@@ -100,6 +103,10 @@ final class SignInModule: ServiceModule {
             try await helper.writeFile(SignInPaths.secret(secret.file), contents: Data(SignInBuilder.randomSecret().utf8), mode: 0o640, group: Self.accountName)
         }
 
+        if settings.email?.needsPassword == true, !Self.exists(SignInPaths.secret(SignInPaths.emailPasswordFile)) {
+            throw MacServError("Enter the mail server's password in Sign-in › Settings › Email, or turn email off.")
+        }
+
         let sites = protectedSites
         let files = [
             ConfigFile(path: SignInPaths.config, contents: Data(SignInRenderer.autheliaConfig(settings, sites: sites).utf8),
@@ -111,6 +118,30 @@ final class SignInModule: ServiceModule {
         return try await ConfigTransaction.apply(files, store: HelperConfigStore(helper: helper)) {
             try await SignInBuilder.check(settings, sites: sites, authelia: authelia, caddy: caddy)
         }
+    }
+
+    // MARK: - Email
+
+    /// Sends Authelia's messages through a mail server (or, with nil, back to the messages
+    /// file). A new password is written for Authelia only: MacServ never reads it back.
+    func setEmail(_ email: SignInEmail?, password: String?, in context: ServiceContext) async throws {
+        var updated = settings
+        updated.email = email
+        try updated.validate()
+        let path = SignInPaths.secret(SignInPaths.emailPasswordFile)
+        if let email, email.needsPassword {
+            if let password, !password.isEmpty {
+                try SignInEmail.validate(password: password)
+                try await context.helper.createDirectory(SignInPaths.directory)
+                try await context.helper.createDirectory(SignInPaths.secretsDirectory, mode: 0o751, group: Self.accountName)
+                try await context.helper.writeFile(path, contents: Data(password.utf8), mode: 0o640, group: Self.accountName)
+            } else if !Self.exists(path) {
+                throw MacServError("Enter the mail server's password.")
+            }
+        } else if Self.exists(path) {
+            try await context.helper.removeFile(path)
+        }
+        try update(updated)
     }
 
     /// True if the file exists, even where it can't be read. Anything other than "no such

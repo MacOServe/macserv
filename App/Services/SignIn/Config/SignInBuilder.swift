@@ -21,6 +21,11 @@ enum SignInBuilder {
             try Data(randomSecret().utf8).write(to: URL(fileURLWithPath: path))
             environment[secret.variable] = path
         }
+        if settings.email?.needsPassword == true {
+            let path = scratch + "/" + SignInPaths.emailPasswordFile
+            try Data(randomSecret().utf8).write(to: URL(fileURLWithPath: path))
+            environment[SignInPaths.emailPasswordVariable] = path
+        }
         let config = try await ProcessRunner.run(authelia, ["config", "validate", "--config", scratch + "/configuration.yml"],
                                                  environment: environment, timeout: .seconds(30))
         guard config.exitCode == 0 else {

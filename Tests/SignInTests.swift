@@ -147,6 +147,87 @@ struct SignInTests {
     /// The real thing: builds Authelia with MacServ's builder (once; reused from the cache
     /// afterwards), checks the configuration as MacServ does, then runs Authelia and Caddy on
     /// their ports with a stand-in app and signs in.
+    @Test func emailSettings() throws {
+        var email = SignInEmail()
+        email.host = "smtp.example.com"
+        email.sender = "auth@example.com"
+        try email.validate()
+        #expect(email.address == "submission://smtp.example.com:587")
+        email.security = .tls
+        email.port = 465
+        #expect(email.address == "submissions://smtp.example.com:465")
+        for bad in ["smtp example.com", "-smtp.example.com", "smtp.example.com\nX", ""] {
+            var broken = email
+            broken.host = bad
+            #expect(throws: MacServError.self) { try broken.validate() }
+        }
+        for bad in ["auth", "auth@", "a b@example.com", "auth@example.com>\nBcc: x@y.z"] {
+            var broken = email
+            broken.sender = bad
+            #expect(throws: MacServError.self) { try broken.validate() }
+        }
+        for bad in ["Evil <x@y.z>", "Two\nLines", "", "a,b"] {
+            var broken = email
+            broken.senderName = bad
+            #expect(throws: MacServError.self) { try broken.validate() }
+        }
+        #expect(throws: MacServError.self) { try SignInEmail.validate(password: "one\ntwo") }
+
+        var settings = SignInSettings()
+        settings.portalDomain = "auth.example.com"
+        let layout = SignInRenderer.Layout(messages: "/tmp/messages.txt")
+        #expect(SignInRenderer.autheliaConfig(settings, sites: [], layout: layout).contains("filesystem:\n    filename: '/tmp/messages.txt'"))
+        email.username = "it's me"
+        settings.email = email
+        let config = SignInRenderer.autheliaConfig(settings, sites: [], layout: layout)
+        #expect(config.contains("  smtp:\n    address: 'submissions://smtp.example.com:465'"))
+        #expect(config.contains("sender: 'Sign-in <auth@example.com>'"))
+        #expect(config.contains("username: 'it''s me'"))
+        #expect(config.contains("disable_startup_check: true"))
+        #expect(!config.contains("filesystem") && !config.contains("password:"))
+        // Settings saved before email existed still load.
+        let old = try JSONDecoder().decode(SignInSettings.self, from: Data(#"{"portalDomain":"auth.example.com"}"#.utf8))
+        #expect(old.email == nil)
+    }
+
+    /// Authelia itself accepts each kind of mail server MacServ writes.
+    @Test(.timeLimit(.minutes(2)))
+    func realAutheliaAcceptsEmailSettings() async throws {
+        let authelia = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("MacServ/test-authelia/authelia-v4.39.28").path
+        let caddy = "/opt/homebrew/opt/caddy/bin/caddy"
+        guard FileManager.default.isExecutableFile(atPath: authelia), FileManager.default.isExecutableFile(atPath: caddy) else {
+            print("SKIP: no built Authelia (realSignInEndToEnd builds one) or Caddy"); return
+        }
+        var settings = SignInSettings()
+        settings.portalDomain = "auth.example.test"
+        for security in SignInEmail.Security.allCases {
+            for username in ["", "mailer"] {
+                var email = SignInEmail()
+                email.host = "smtp.example.test"
+                email.security = security
+                email.port = security.defaultPort
+                email.username = username
+                email.sender = "auth@example.test"
+                settings.email = email
+                try await SignInBuilder.check(settings, sites: [], authelia: authelia, caddy: caddy)
+            }
+        }
+    }
+
+    /// A test email to a server that isn't there fails with curl's reason, and doesn't hang.
+    @Test(.timeLimit(.minutes(1)))
+    func testEmailReportsFailure() async throws {
+        var email = SignInEmail()
+        email.host = "127.0.0.1"
+        email.port = AppRecipes.freePort(excluding: [])
+        email.security = .none
+        email.sender = "auth@example.test"
+        await #expect(throws: MacServError.self) {
+            try await email.sendTest(password: "", to: "someone@example.test")
+        }
+    }
+
     @Test(.timeLimit(.minutes(4)))
     func realSignInEndToEnd() async throws {
         let prefix = "/opt/homebrew"

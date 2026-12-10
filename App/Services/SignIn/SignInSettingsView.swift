@@ -6,6 +6,7 @@ struct SignInSettingsView: View {
         case general = "General"
         case people = "People"
         case websites = "Websites"
+        case email = "Email"
         case codes = "Codes"
         var id: Self { self }
     }
@@ -21,12 +22,13 @@ struct SignInSettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 420)
+            .frame(maxWidth: 480)
             .padding(.vertical, 10)
             switch pane {
             case .general: SignInGeneralPane(module: module, controller: controller)
             case .people: SignInPeoplePane(module: module, context: controller.context)
             case .websites: SignInWebsitesPane(module: module)
+            case .email: SignInEmailPane(module: module, controller: controller)
             case .codes: SignInCodesPane(module: module, controller: controller)
             }
         }
@@ -386,6 +388,121 @@ private struct SignInRuleSheet: View {
     }
 }
 
+// MARK: - Email
+
+private struct SignInEmailPane: View {
+    let module: SignInModule
+    let controller: ServiceController
+
+    @State private var on = false
+    @State private var email = SignInEmail()
+    @State private var password = ""
+    @State private var testAddress = ""
+    @State private var isWorking = false
+    @State private var error: String?
+    @State private var message: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Send Sign-in's messages by email", isOn: $on)
+            } footer: {
+                Text("Authelia sends someone a code to prove it's them when they set up a one-time code or passkey. Without email, the latest message is in Codes, for you to read to them. People's addresses are in People.")
+                    .foregroundStyle(.secondary)
+            }
+
+            if on {
+                Section {
+                    TextField("Server", text: $email.host, prompt: Text("smtp.example.com"))
+                    Picker("Security", selection: $email.security) {
+                        ForEach(SignInEmail.Security.allCases) { Text($0.title).tag($0) }
+                    }
+                    .onChange(of: email.security) { old, new in
+                        if email.port == old.defaultPort { email.port = new.defaultPort }
+                    }
+                    TextField("Port", value: $email.port, format: .number.grouping(.never))
+                    TextField("User name", text: $email.username, prompt: Text("Leave empty if the server doesn't need one"))
+                    if !email.username.isEmpty {
+                        SecureField("Password", text: $password,
+                                    prompt: Text(hasSavedPassword ? "Saved (type to change)" : "Required"))
+                    }
+                } header: {
+                    Text("Mail server")
+                } footer: {
+                    Text("The password is kept where only Sign-in can read it; MacServ can't show it again.")
+                        .foregroundStyle(.secondary)
+                }
+
+                Section {
+                    TextField("Address", text: $email.sender, prompt: Text(module.settings.cookieDomain.isEmpty ? "auth@example.com" : "auth@\(module.settings.cookieDomain)"))
+                    TextField("Name", text: $email.senderName)
+                } header: {
+                    Text("Messages come from")
+                }
+
+                Section {
+                    TextField("Send a test to", text: $testAddress, prompt: Text("you@example.com"))
+                    HStack {
+                        Spacer()
+                        Button("Send Test Email") {
+                            work {
+                                guard email.username.isEmpty || !password.isEmpty else {
+                                    throw MacServError("Type the password to send a test: MacServ can't read the saved one.")
+                                }
+                                try await email.sendTest(password: password, to: testAddress)
+                                message = "Sent. Check \(testAddress)'s inbox (and junk folder)."
+                            }
+                        }
+                        .disabled(isWorking || email.host.isEmpty || testAddress.isEmpty)
+                    }
+                } header: {
+                    Text("Test")
+                }
+            }
+
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Save") {
+                        work {
+                            try await module.setEmail(on ? email : nil, password: password.isEmpty ? nil : password, in: controller.context)
+                            password = ""
+                            guard await controller.applySettings() else { throw MacServError(controller.lastError ?? "Couldn't apply the change.") }
+                            message = on ? "Saved. Sign-in sends its messages by email." : "Saved. Sign-in's messages are in Codes."
+                        }
+                    }
+                    .disabled(isWorking || !changed)
+                }
+            }
+
+            if let error { Section { Text(error).foregroundStyle(.red).textSelection(.enabled) } }
+            if let message, error == nil { Section { Label(message, systemImage: "checkmark.circle.fill").foregroundStyle(.green) } }
+        }
+        .formStyle(.grouped)
+        .onAppear {
+            on = module.settings.email != nil
+            email = module.settings.email ?? SignInEmail()
+            if email.sender.isEmpty, !module.settings.cookieDomain.isEmpty { email.sender = "auth@\(module.settings.cookieDomain)" }
+        }
+    }
+
+    private var hasSavedPassword: Bool { SignInModule.exists(SignInPaths.secret(SignInPaths.emailPasswordFile)) }
+
+    private var changed: Bool {
+        on ? (email != module.settings.email || !password.isEmpty) : module.settings.email != nil
+    }
+
+    private func work(_ body: @escaping () async throws -> Void) {
+        Task {
+            isWorking = true
+            error = nil
+            message = nil
+            defer { isWorking = false }
+            do { try await body() } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
 // MARK: - Codes
 
 private struct SignInCodesPane: View {
@@ -396,7 +513,9 @@ private struct SignInCodesPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("When someone sets up a one-time code or passkey, Authelia sends them a code to prove it's them. MacServ doesn't send email, so the latest message is here: read the code to them.")
+            Text(module.settings.email == nil
+                 ? "When someone sets up a one-time code or passkey, Authelia sends them a code to prove it's them. Sign-in isn't sending email (see Email), so the latest message is here: read the code to them."
+                 : "Sign-in sends its messages by email now (see Email). Messages from before then are here.")
                 .font(.callout).foregroundStyle(.secondary).padding(12)
             Divider()
             ScrollView {

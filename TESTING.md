@@ -11,6 +11,14 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Sign-in email (MacServ 0.9.0 beta 6, added 2026-12-10)
+
+- [ ] **Sign-in › Email** with a real mail server (STARTTLS on 587, and TLS on 465 if you have one): **Send Test Email** arrives; a wrong password says why.
+- [ ] Save, then set up a one-time code for someone with an address in **People**: the code arrives by email, and **Codes** says messages go by email.
+- [ ] Turn email off and save: the next code is in **Codes** again, and `sudo ls /Library/MacServ/signin/secrets` no longer lists `smtp-password`.
+- [ ] With the mail server unreachable (a wrong name), Sign-in still starts.
+- [ ] Fresh Sign-in set-up, before any website needs sign-in: **Start** works.
+
 ### Turning the dashboard off, and deleting accounts (MacServ 0.9.0 beta 6, added 2026-12-10)
 
 - [ ] **Settings › Dashboard › Turn Off** works with no error; Turn On again works and reuses the account (`dscl . -read /Groups/com.macserv.siteaccounts GroupMembership` still lists it).
