@@ -41,27 +41,7 @@ How the app, its privileged helper and each service work inside is in [ARCHITECT
 
 ## Roadmap
 
-| Stage | Scope | Status |
-|---|---|---|
-| 0 | Foundations: app shell, privileged helper, Homebrew manager, service framework, test service (darkhttpd) | **Done** |
-| 1 | Apache core: Homebrew `httpd`, take over from the built-in Apache, general settings, modules, logs, first-run setup assistant | **Done** |
-| 2 | Sites: virtual hosts, aliases and redirects, realms and web users, WebDAV, per-site logs | **Done** |
-| 3 | PHP: multiple versions through PHP-FPM, a PHP version per site, `php.ini` settings, extensions | **Done** (versions older than Homebrew's from the `shivammathur/php` tap: later) |
-| 4 | HTTPS: self-signed certificates, certificate requests, Let's Encrypt with automatic renewal | **Done** (Let's Encrypt wildcard certificates, which need DNS checks: later) |
-| 5 | Monitoring and updates: live status and graphs, alerts, safe upgrade with rollback, prevent sleep | **Done** |
-| 6 | MariaDB: databases, users, backups, a database for each site | **Done** |
-| 7 | Containers and proxying: Apple's `container` tool to run Linux containers (new; Mac OS X Server never had this); private and NAT networks; reverse-proxy websites for containers and other local apps; a Caching tab for Web | **Done** (own LAN addresses for containers: see below) |
-| 8 | File sharing and users: **8a** File Sharing with macOS's SMB server (shares, access, Time Machine); **8b** users and groups (sharing-only accounts, SMB passwords); **8c** Samba domain services | 8a and 8b **done**; 8c after 1.0 |
-| 9+ | DNS, DHCP, mail, CalDAV, VPN (WireGuard), firewall (pf), and more | After 1.0 (DNS for the local network: AdGuard Home, as an app) |
-| 7b | Containers on their own local-network address, via an IP alias on the Mac's interface plus root port forwarding (Apache for web, a forwarder for other ports); `docker-compose.yml` import; socktainer (Docker-compatible API) | Compose import **done**; the rest after 1.0 |
-| Apps | One-click set-ups built on the stages above, some native (with PHP and MariaDB) and some in containers behind a proxied website (the list is at the top) | **Done** |
-| — | Built-in Services (Content Caching, Remote Login, Screen Sharing, Printer Sharing) and Scheduled Tasks | **Done** |
-| — | Apps: catalog, native WordPress installer; per-website PHP accounts | **Done** |
-| — | Backups (This Mac): rsync copies and .tar.gz archives on a schedule; Time Machine status; System Information; firewall state | **Done** |
-| — | Power (This Mac): prevent sleep, energy settings, start-up/shut-down schedules, one-off restarts | **Done** |
-| — | Web dashboard: tiles for the apps and websites, and the server's status, on the local network | **Done** |
-
-**1.0** is everything marked done above. Anything marked after 1.0 is a possibility for later releases, not a promise.
+1.0 is for early adopters and home networks; 1.1 aims at small businesses (signing in with your organisation's accounts, nothing from Homebrew running as root, set-up wizards). The plans, and why MacServ can't be in the Mac App Store, are in [ROADMAP.md](ROADMAP.md).
 
 Mac OS X Server 10.4's reference manuals were the guide for what to bring back; keep your own copies in `Manuals/` (ignored by git, not redistributed).
 
