@@ -151,7 +151,11 @@ final class DashboardStore {
     private func writeFiles(model: AppModel) async throws {
         var (content, checks) = Self.describe(model: model, settings: settings)
         try await write(DashboardPaths.page, Data(DashboardRenderer.page().utf8))
-        try await write(DashboardPaths.script, Data(try DashboardRenderer.statusScript(checks).utf8))
+        // A new script (a new version of MacServ, or new apps) runs straight away, rather than
+        // leaving the page on the old one's results for up to a minute.
+        if try await write(DashboardPaths.script, Data(try DashboardRenderer.statusScript(checks).utf8)), settings.isOn {
+            try? await helper.startDaemon(DashboardPaths.jobLabel)
+        }
         guard content != lastContent || Date().timeIntervalSince(lastContentWrite) > 600 || written[DashboardPaths.content] == nil else { return }
         let unstamped = content
         content.updated = ISO8601DateFormatter().string(from: Date())
@@ -160,10 +164,17 @@ final class DashboardStore {
         lastContentWrite = Date()
     }
 
-    private func write(_ path: String, _ data: Data) async throws {
-        guard written[path] != data else { return }
+    /// Returns true if the file was written (it had changed).
+    @discardableResult
+    private func write(_ path: String, _ data: Data) async throws -> Bool {
+        guard written[path] != data else { return false }
+        if written[path] == nil, (try? await helper.readConfigFile(path)) == data {
+            written[path] = data
+            return false
+        }
         try await helper.writeFile(path, contents: data, mode: 0o644)
         written[path] = data
+        return true
     }
 
     private func web(_ model: AppModel) -> ApacheModule? { model.controller(id: "apache")?.module as? ApacheModule }
