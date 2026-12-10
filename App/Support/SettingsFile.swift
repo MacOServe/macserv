@@ -14,7 +14,12 @@ enum SettingsFile {
         return try? JSONDecoder().decode(type, from: data)
     }
 
+    /// Set once MacServ has removed itself, so nothing writes its settings again before it quits.
+    /// Only ever set once, from false to true, on the main actor.
+    nonisolated(unsafe) static var isFrozen = false
+
     static func save<T: Encodable>(_ value: T, name: String) throws {
+        if isFrozen { return }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

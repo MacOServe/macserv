@@ -69,6 +69,12 @@ final class Monitor {
         }
     }
 
+    /// Stops watching (when MacServ removes itself).
+    func stop() {
+        task?.cancel()
+        task = nil
+    }
+
     func dismiss(_ alert: ServerAlert) {
         dismissed.insert(alert.id)
         alerts.removeAll { $0.id == alert.id }

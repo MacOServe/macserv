@@ -27,7 +27,7 @@ brew trust macoserve/tap
 brew install --cask macserv
 ```
 
-Homebrew asks you to trust a tap before it installs anything from it that isn't Homebrew's own. Then open MacServ from Applications and carry on from step 2 above. Later versions arrive with `brew upgrade --cask macserv`. `brew uninstall --cask macserv` removes the app and its helper but leaves your websites, databases and apps alone; add `--zap` to remove MacServ's own settings, caches and logs too.
+Homebrew asks you to trust a tap before it installs anything from it that isn't Homebrew's own. Then open MacServ from Applications and carry on from step 2 above. Later versions arrive with `brew upgrade --cask macserv`. `brew uninstall --cask macserv` removes the app and its helper but leaves your websites, databases and apps alone; add `--zap` to remove MacServ's own settings, caches and logs too. To undo everything MacServ set up (services, databases, containers, hidden accounts), use **Settings › Helper › Remove MacServ from This Mac…** first.
 
 Requires an Apple silicon Mac with macOS 15 or later (containers need macOS 26). Server software comes from [Homebrew](https://brew.sh), and MacServ installs and updates it.
 

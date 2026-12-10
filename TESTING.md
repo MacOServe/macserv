@@ -9,6 +9,15 @@ Tick an item when it's checked (`[x]`), add the date and anything you noticed, a
 
 ## To test
 
+### Removing MacServ (MacServ 0.9.0 beta 6, added 2026-12-10) — on a spare Mac or a VM only
+
+- [ ] Set up a few things first: Web with a website, MariaDB with a database, an app in a container, a test address, Sign-in or Valkey (hidden accounts), the dashboard and Prevent sleep.
+- [ ] **Settings › Helper › Remove MacServ from This Mac…**: the button stays disabled until REMOVE is typed; Cancel changes nothing.
+- [ ] After removing: no `com.macserv.service.*` plists in `/Library/LaunchDaemons`, nothing left in `/Library/MacServ` or `/Library/Application Support/MacServ`, no `_ms…` accounts (`dscl . -list /Users | grep _ms`), no MacServ block in `/etc/hosts`, no MacServ test certificates trusted (Keychain Access), no containers or volumes (`container ls -a`, `container volume ls`), and `~/Library/Application Support/MacServ` gone.
+- [ ] Website folders, chosen app folders, file shares and sharing-only accounts are still there.
+- [ ] Opening MacServ again starts from the setup assistant, like a new install.
+- [ ] Help topic "Move to another Mac, or remove MacServ": a MariaDB backup copied to a second Mac's backups folder restores there.
+
 ### Overview's Power card (MacServ 0.9.0 beta 6, added 2026-12-10)
 
 - [ ] With Prevent sleep on, quit and reopen MacServ: Overview's Power card says **Preventing sleep** straight away (or within 30 seconds), without opening Power.

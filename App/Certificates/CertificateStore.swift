@@ -342,6 +342,11 @@ final class CertificateStore {
         }
     }
 
+    /// Stops this Mac trusting every certificate MacServ made (when MacServ removes itself).
+    func untrustAll() async {
+        for certificate in certificates where certificate.kind == .selfSigned { await untrust(certificate.id) }
+    }
+
     func delete(_ id: UUID) async throws {
         guard let certificate = certificate(id) else { return }
         if let sites = usage()[id], !sites.isEmpty {
