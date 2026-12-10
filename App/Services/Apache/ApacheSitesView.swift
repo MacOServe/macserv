@@ -478,6 +478,12 @@ private struct SiteOptionsPane: View {
                     .foregroundStyle(.secondary)
             }
             Section {
+                Toggle("Only this Mac and the local network", isOn: $site.localNetworkOnly)
+            } footer: {
+                Text("Visitors from the internet get “Forbidden”, even if your router passes them on. Devices on your network (private addresses such as 192.168.x.x) and this Mac can visit it. Let's Encrypt can't check an address it can't reach, so use another certificate for HTTPS.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
                 Toggle("WebDAV", isOn: $site.webDAV)
                     .onChange(of: site.webDAV) { _, isOn in if isOn { askForWriteAccess += 1 } }
                 if site.webDAV {

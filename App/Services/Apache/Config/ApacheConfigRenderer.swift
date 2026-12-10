@@ -502,6 +502,15 @@ enum ApacheConfigRenderer {
             add("    Require all granted")
             add("</Location>")
         }
+        if site.localNetworkOnly {
+            // Last, and merged with "And", so it narrows whatever came before (realms included).
+            add()
+            add("# Only this Mac and the local network.")
+            add("<Location \"/\">")
+            add("    AuthMerging And")
+            add("    Require ip \(WebSite.localNetworks.joined(separator: " "))")
+            add("</Location>")
+        }
         return out
     }
 

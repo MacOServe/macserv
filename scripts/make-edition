@@ -8,7 +8,7 @@ The edition file (JSON):
     {
       "approved_apps": ["docmost"],      // the apps it offers by id; leave out for every app
       "community_profiles": false,       // load app profiles from the profiles repository
-      "features": [],                    // which of SIGN_IN, TEST_ADDRESSES, DNS_SERVER to keep
+      "features": [],                    // which of SIGN_IN, TEST_ADDRESSES, DNS_SERVER, DASHBOARD to keep
       "keep": ["README.md"]              // files in DESTINATION to leave alone (optional)
     }
 
@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import sys
 
-FEATURES = ["SIGN_IN", "TEST_ADDRESSES", "DNS_SERVER"]
+FEATURES = ["SIGN_IN", "TEST_ADDRESSES", "DNS_SERVER", "DASHBOARD"]
 SCRIPTS_LEFT_OUT = {"scripts/make-edition", "scripts/export-site", ".github/FUNDING.yml", "TESTING.md", "ARCHITECTURE.md"}
 
 

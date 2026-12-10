@@ -109,6 +109,9 @@ targets:
       - path: App/Services/SignIn/Config
 #endif
       - path: App/Services/Containers/Config
+#if DASHBOARD
+      - path: App/Dashboard/Config
+#endif
       - path: App/Tasks/Config
       - path: App/Apps/Config
       - path: App/BuiltIn/SystemInfo.swift

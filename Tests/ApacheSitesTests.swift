@@ -105,6 +105,18 @@ struct ApacheSitesRendererTests {
         #expect(defaultHost != nil && include != nil && defaultHost!.lowerBound < include!.lowerBound)
     }
 
+    @Test func localNetworkOnlyNarrowsEverythingElse() {
+        var s = site()
+        #expect(!ApacheConfigRenderer.renderSite(s, paths: testPaths).contains("Require ip"))
+        s.localNetworkOnly = true
+        s.realms = [WebSite.Realm()]
+        let text = ApacheConfigRenderer.renderSite(s, paths: testPaths)
+        let rule = text.range(of: "AuthMerging And\n        Require ip 127.0.0.0/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16")
+        // After the realms, so it narrows them rather than being replaced by them.
+        let realm = text.range(of: "AuthName")
+        #expect(rule != nil && realm != nil && realm!.lowerBound < rule!.lowerBound)
+    }
+
     @Test func rendersSiteFeatures() {
         var s = site()
         s.serverAliases = ["example.com"]
@@ -179,6 +191,7 @@ struct ApacheSitesRendererTests {
         a.aliases = [.init(urlPath: "/images", folder: "\(directory)/images")]
         a.redirects = [.init(urlPath: "/old", target: "https://example.org/", permanent: true)]
         a.realms = [{ var r = WebSite.Realm(); r.browse = .everyone; r.author = .selectedUsers; r.authorUsers = ["alice"]; return r }()]
+        a.localNetworkOnly = true
         var b = site("b.example.com", port: 8081, address: "127.0.0.1")
         b.documentRoot = "\(directory)/b"
         b.phpVersion = "php@8.4"

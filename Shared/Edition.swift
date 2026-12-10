@@ -25,6 +25,9 @@ enum Edition {
         #if DNS_SERVER
         found.insert("DNS_SERVER")
         #endif
+        #if DASHBOARD
+        found.insert("DASHBOARD")
+        #endif
         if approvedApps == nil { found.insert("ALL_APPS") }
         if communityProfiles { found.insert("COMMUNITY_APPS") }
         return found

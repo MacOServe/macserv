@@ -4,7 +4,7 @@ import SwiftUI
 /// MacServ › Settings… (⌘,), also in the menu bar menu and the sidebar: how MacServ itself
 /// behaves, which components are on, and its privileged helper.
 struct SettingsView: View {
-    enum Tab: String { case general, components, helper }
+    enum Tab: String { case general, components, dashboard, helper }
     @AppStorage("settingsTab") private var tab = Tab.general
 
     var body: some View {
@@ -15,6 +15,11 @@ struct SettingsView: View {
             ComponentsView()
                 .tabItem { Label("Components", systemImage: "square.stack.3d.up") }
                 .tag(Tab.components)
+            #if DASHBOARD
+            DashboardSettingsView()
+                .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
+                .tag(Tab.dashboard)
+            #endif
             HelperView()
                 .tabItem { Label("Helper", systemImage: "lock.shield") }
                 .tag(Tab.helper)

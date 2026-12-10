@@ -31,6 +31,8 @@ final class Monitor {
     var containersEnabled: () -> Bool = { true }
     /// Scheduled tasks, for failure alerts (set by AppModel).
     var tasks: TaskStore?
+    /// Run every 30 seconds after the alerts are worked out (the web dashboard follows them).
+    var every30Seconds: (@MainActor () async -> Void)?
 
     /// Set by AppModel once it's initialised.
     var managedFormulae: () -> [String]
@@ -116,6 +118,7 @@ final class Monitor {
         updateAlerts()
         await checkForUpdatesIfDue()
         if tick % 6 == 2 { await tasks?.refresh() }
+        if tick % 6 == 3 { await every30Seconds?() }
         if !containersEnabled() {
             // Containers are switched off in Components.
         } else if tick % 6 == 4 {

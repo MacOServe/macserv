@@ -4,6 +4,7 @@ A Mac-native admin app that brings back much of macOS Server — web hosting, da
 
 - **Website and help:** [macoserve.github.io](https://macoserve.github.io/)
 - **Apps:** built in, WordPress, MediaWiki, Nextcloud, Vaultwarden, Paperless-ngx, Docmost, Immich, Forgejo, SFTPGo, AdGuard Home and Jellyfin; from the community [app profiles](https://github.com/MacOServe/macserv-apps#apps) (which anyone can add to), Audiobookshelf, BentoPDF, An Otter Wiki, Beszel, Calibre-Web, Euro-Office Docs, FreshRSS, Kanboard, ONLYOFFICE Docs, OpenProject, qBittorrent, Termix and Uptime Kuma
+- **Web dashboard:** optional tiles for your apps and websites, with the server's status, for any device on your local network
 - **Download:** [Releases](https://github.com/MacOServe/macserv/releases) (public beta), or install with [Homebrew](#with-homebrew)
 
 <img src="Help/images/overview.png" alt="MacServ's Overview: services, alerts and this Mac at a glance" width="820">
@@ -58,6 +59,7 @@ How the app, its privileged helper and each service work inside is in [ARCHITECT
 | — | Apps: catalog, native WordPress installer; per-website PHP accounts | **Done** (more apps next) |
 | — | Backups (This Mac): rsync copies and .tar.gz archives on a schedule; Time Machine status; System Information; firewall state | **Done** |
 | — | Power (This Mac): prevent sleep, energy settings, start-up/shut-down schedules, one-off restarts | **Done** |
+| — | Web dashboard: tiles for the apps and websites, and the server's status, on the local network | **Done** |
 
 Mac OS X Server 10.4's reference manuals were the guide for what to bring back; keep your own copies in `Manuals/` (ignored by git, not redistributed).
 
@@ -69,7 +71,7 @@ Mac OS X Server 10.4's reference manuals were the guide for what to bring back; 
 { "approved_apps": ["docmost"], "community_profiles": false, "features": [], "keep": ["README.md"] }
 ```
 
-- **features** keeps any of `SIGN_IN` (Sign-in with Authelia), `TEST_ADDRESSES` (“Just on this Mac” addresses in `/etc/hosts`) and `DNS_SERVER` (AdGuard Home). Their code is fenced with `#if` compilation conditions, and the copy has it removed with `unifdef`, along with files that only held it.
+- **features** keeps any of `SIGN_IN` (Sign-in with Authelia), `TEST_ADDRESSES` (“Just on this Mac” addresses in `/etc/hosts`), `DNS_SERVER` (AdGuard Home) and `DASHBOARD` (the web dashboard). Their code is fenced with `#if` compilation conditions, and the copy has it removed with `unifdef`, along with files that only held it.
 - **approved_apps** limits the catalog (and the profiles and help topics copied); leave it out for every app. **community_profiles** turns Check for New Apps on or off.
 - Help topics (`Help/*.md`) use the same `#if` lines, plus `ALL_APPS` and `COMMUNITY_APPS`, and front matter `requires:` (a feature) or `app:` (an app id).
 

@@ -9,6 +9,20 @@ Tick an item when it's checked (`[x]`), add the date and anything you noticed, a
 
 ## To test
 
+### Web dashboard (MacServ 0.9.0 beta 6, added 2026-12-10)
+
+- [ ] **Settings › Dashboard › Turn On** with the suggested `<mac-name>.local` address: the page opens with **Open**, from this Mac.
+- [ ] From a phone or another Mac on the same network, the address opens the dashboard.
+- [ ] From outside the network (for example a phone on mobile data, through a router that forwards port 80 or 443), the page says **Forbidden**.
+- [ ] Every installed app and website has a tile that opens it; stopping an app turns its dot to **Not answering** within a minute or two.
+- [ ] Uptime, load, memory and disk look right compared with Activity Monitor; each service shows **Running** or **Stopped** correctly.
+- [ ] Quit MacServ: the server status keeps updating (the "Checked" time moves on); the footer's "as of" time for apps and alerts stays where it was.
+- [ ] An alert in MacServ (for example an update waiting) appears on the page within a minute.
+- [ ] Changing the address or title and clicking **Save** moves the dashboard; **Turn Off** removes the website, the job (`com.macserv.service.dashboard`), `/Library/MacServ/dashboard` and its hidden account.
+- [ ] Deleting the dashboard's website in **Web › Sites** turns the rest of the dashboard off within a minute.
+- [ ] Light and dark appearance both look right; tiles can be reached with Tab and opened with Return.
+- [ ] Any other website: **Options › Only this Mac and the local network** blocks visitors from outside, including on a website with a realm.
+
 ### Upgrades of a service that isn't set up (MacServ 0.9.0 beta 6, added 2026-12-10)
 
 - [ ] With Sign-in never set up (no sign-in page address), upgrading go or caddy in MacServ succeeds instead of saying "The upgrade failed its checks, so MacServ is going back". First run `brew unpin go` if an earlier failed upgrade pinned it.

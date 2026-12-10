@@ -15,6 +15,9 @@ final class AppModel {
     let backups: BackupsStore
     let power: PowerStore
     let apps: AppsStore
+    #if DASHBOARD
+    let dashboard: DashboardStore
+    #endif
     let context: ServiceContext
     let services: [ServiceController]
     let components = ComponentSettings()
@@ -68,6 +71,9 @@ final class AppModel {
         backups = BackupsStore(tasks: tasks)
         power = PowerStore(helper: helper, activity: activity)
         apps = AppsStore(activity: activity)
+        #if DASHBOARD
+        dashboard = DashboardStore(helper: helper, activity: activity)
+        #endif
         self.helper = helper
         self.homebrew = homebrew
         self.context = context
@@ -99,6 +105,12 @@ final class AppModel {
         monitor.tasks = tasks
         monitor.activeServices = { [weak self] in self?.activeServices ?? [] }
         monitor.containersEnabled = { [weak self] in self?.components.isEnabled(.containers) ?? true }
+        #if DASHBOARD
+        monitor.every30Seconds = { [weak self] in
+            guard let self else { return }
+            await self.dashboard.refresh(model: self)
+        }
+        #endif
         #if SIGN_IN
         // Sign-in follows which websites need it.
         (services.first { $0.id == "apache" }?.module as? ApacheModule)?.onConfigurationChanged = { [weak self] in
@@ -120,6 +132,9 @@ final class AppModel {
         guard helper.isReady, !startupTasksDone else { return }
         startupTasksDone = true
         for controller in activeServices { await controller.syncConfiguration() }
+        #if DASHBOARD
+        await dashboard.refresh(model: self)
+        #endif
         for label in Self.retiredDaemonLabels
         where FileManager.default.fileExists(atPath: DaemonSpec.plistPath(for: label)) {
             do {

@@ -123,6 +123,8 @@ struct WebSite: Codable, Equatable, Sendable, Identifiable {
     var webDAV = false
     /// Takes part in Apache's server cache when that's on (Web › Settings › Caching).
     var useServerCache = true
+    /// Only this Mac and the local network may visit it (private and link-local addresses).
+    var localNetworkOnly = false
 
     // Aliases and redirects
     var aliases: [Alias] = []
@@ -167,6 +169,7 @@ struct WebSite: Codable, Equatable, Sendable, Identifiable {
         allowOverrides = try c.decodeIfPresent(Bool.self, forKey: .allowOverrides) ?? d.allowOverrides
         webDAV = try c.decodeIfPresent(Bool.self, forKey: .webDAV) ?? d.webDAV
         useServerCache = try c.decodeIfPresent(Bool.self, forKey: .useServerCache) ?? d.useServerCache
+        localNetworkOnly = try c.decodeIfPresent(Bool.self, forKey: .localNetworkOnly) ?? d.localNetworkOnly
         aliases = try c.decodeIfPresent([Alias].self, forKey: .aliases) ?? d.aliases
         redirects = try c.decodeIfPresent([Redirect].self, forKey: .redirects) ?? d.redirects
         realms = try c.decodeIfPresent([Realm].self, forKey: .realms) ?? d.realms
@@ -210,6 +213,12 @@ struct WebSite: Codable, Equatable, Sendable, Identifiable {
     var url: URL? {
         URL(string: port == 80 ? "http://\(domainName)/" : "http://\(domainName):\(port)/")
     }
+
+    /// Where visitors of a "local network only" website may come from: this Mac, private
+    /// networks (which include Apple's container network) and link-local addresses.
+    static let localNetworks = [
+        "127.0.0.0/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "fc00::/7", "fe80::/10",
+    ]
 
     /// Modules this site's settings depend on.
     func requiredModules(processingModel: ApacheSettings.ProcessingModel) -> Set<String> {

@@ -1,0 +1,79 @@
+#if DASHBOARD
+import Foundation
+import Testing
+
+struct DashboardTests {
+    @Test func suggestedAddressIsTheMacsBonjourName() {
+        #expect(DashboardPaths.suggestedDomain(macName: "Studio Mac") == "studio-mac.local")
+        #expect(DashboardPaths.suggestedDomain(macName: "Nat's  MacBook Pro") == "nat-s-macbook-pro.local")
+        #expect(DashboardPaths.suggestedDomain(macName: "—") == "this-mac.local")
+        #expect(throws: Never.self) { try DashboardSettings.validate(domain: "studio-mac.local", port: 80) }
+        #expect(throws: (any Error).self) { try DashboardSettings.validate(domain: "bad name", port: 80) }
+        #expect(throws: (any Error).self) { try DashboardSettings.validate(domain: "ok.local", port: 0) }
+        #expect(throws: (any Error).self) { try DashboardSettings.validate(title: "two\nlines") }
+    }
+
+    @Test func tileColoursAreStable() {
+        let colour = DashboardContent.colour(for: "nextcloud")
+        #expect(colour == DashboardContent.colour(for: "nextcloud"))
+        #expect((0..<DashboardContent.colourCount).contains(colour))
+    }
+
+    @Test func checksRefuseUnsafeValues() {
+        let good = DashboardChecks.Page(id: "a1", url: "http://127.0.0.1:20000/api/health", host: "cloud.example.com")
+        #expect(throws: Never.self) { try DashboardChecks(pages: [good]).validate() }
+        var outside = good
+        outside.url = "http://example.com/"
+        #expect(throws: (any Error).self) { try DashboardChecks(pages: [outside]).validate() }
+        var quote = good
+        quote.url = "http://127.0.0.1:20000/'$(reboot)'"
+        #expect(throws: (any Error).self) { try DashboardChecks(pages: [quote]).validate() }
+        var host = good
+        host.host = "a b"
+        #expect(throws: (any Error).self) { try DashboardChecks(pages: [host]).validate() }
+        let label = DashboardChecks.Service(id: "apache", labels: ["com.apple.something"])
+        #expect(throws: (any Error).self) { try DashboardChecks(services: [label]).validate() }
+    }
+
+    /// Runs the real script (writing to a temporary folder) and reads what it wrote.
+    @Test func statusScriptWritesValidJSON() async throws {
+        let checks = DashboardChecks(
+            services: [.init(id: "nothing", labels: [MSConstants.managedLabelPrefix + "no-such-job"])],
+            pages: [.init(id: "closed", url: "http://127.0.0.1:1/", host: "closed.example.com")])
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("dashboard-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let output = folder.appendingPathComponent("status.json").path
+        let script = try DashboardRenderer.statusScript(checks).replacingOccurrences(of: DashboardPaths.status, with: output)
+        let scriptPath = folder.appendingPathComponent("status.sh").path
+        try script.write(toFile: scriptPath, atomically: true, encoding: .utf8)
+
+        let result = try await ProcessRunner.run("/bin/sh", [scriptPath], timeout: .seconds(30))
+        #expect(result.exitCode == 0, "\(result.stderr)")
+        let data = try Data(contentsOf: URL(fileURLWithPath: output))
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect((json["services"] as? [String: String]) == ["nothing": "stopped"])
+        #expect((json["tiles"] as? [String: String]) == ["closed": "down"])
+        #expect(((json["memory"] as? [String: Any])?["total"] as? Int ?? 0) > 0)
+        #expect(((json["disk"] as? [String: Any])?["free"] as? Int ?? 0) > 0)
+        #expect((json["load"] as? [Double])?.count == 3)
+        #expect((json["boot"] as? Int ?? 0) > 0)
+    }
+
+    @Test func pageUsesNoOutsideResourcesOrMarkupFromData() {
+        let page = DashboardRenderer.page()
+        #expect(page.contains("macserv.json") && page.contains("live/status.json"))
+        #expect(!page.contains("innerHTML"))
+        #expect(!page.contains("src=") && !page.contains("<link"))
+        #expect(page.contains("Content-Security-Policy"))
+    }
+
+    @Test func contentRoundTrips() throws {
+        var content = DashboardContent(title: "Studio")
+        content.tiles = [.init(id: "x", name: "Nextcloud", url: "https://cloud.example.com/", group: .apps, kind: "Container", colour: 3)]
+        content.alerts = [.init(level: "warning", title: "Disk", message: "Low")]
+        let decoded = try JSONDecoder().decode(DashboardContent.self, from: content.json())
+        #expect(decoded == content)
+    }
+}
+#endif
