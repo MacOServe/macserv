@@ -19,6 +19,6 @@ Sign-in puts one login in front of your apps' websites, with an optional one-tim
 ## Tips
 
 - Protected websites must be in the sign-in page's domain: with auth.example.com, apps at photos.example.com or example.com.
-- The first time someone sets up a one-time code or passkey, Authelia sends them a code to prove it's them. To have it emailed, enter your mail server in **Email** (with **Send Test Email** to check it) and each person's address in **People**. Without email, find the code in **Codes** and read it to them.
+- The first time someone sets up a one-time code or passkey, Authelia sends them a code to prove it's them. To have it emailed, set up the mail server in **Settings › Email** (with **Send Test Email** to check it), turn on Sign-in's **Email**, and enter each person's address in **People**. Without email, find the code in **Codes** and read it to them.
 - Sign-in starts even when the mail server can't be reached; only the messages wait.
 - If Sign-in is stopped, protected websites can't be reached at all; they never open up.

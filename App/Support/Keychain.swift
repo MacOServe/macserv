@@ -36,4 +36,13 @@ enum Keychain {
             throw MacServError("Couldn't save the password in your keychain (\(SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)")).")
         }
     }
+
+    static func deletePassword(for account: String) {
+        let match: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(match as CFDictionary)
+    }
 }

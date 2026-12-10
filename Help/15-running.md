@@ -22,6 +22,16 @@ Websites, databases and other services start by themselves when the Mac starts. 
 - **Open MacServ when I log in** must be on.
 - A Mac managed by an organisation may not allow automatic login at all; ask whoever manages it.
 
+## Alerts by email
+
+MacServ can email you when an alert appears, so you hear about problems when you're not at the Mac.
+
+1. In **Settings › Email**, turn on **Send email through a mail server** and enter your email provider's SMTP settings (server, security, port, user name and password) and the address messages come from.
+1. Turn on **Email alerts**, enter your address, and choose warnings only or every alert.
+1. Click **Send Test Email** to check it, then **Save**.
+
+Each alert is emailed when it first appears, and the same one at most every 6 hours. Like the other alerts, this only happens while MacServ is open. The password is kept in your login keychain. Sign-in uses the same mail server.
+
 ## Tips
 
 - Services keep running when MacServ is closed. MacServ only needs to be open for monitoring, alerts and update checks.

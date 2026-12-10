@@ -104,6 +104,7 @@ targets:
       - path: App/Services/PHP/Config
       - path: App/Certificates/Config
       - path: App/Monitoring/Model
+      - path: App/Mail/Config
       - path: App/Services/MariaDB/Config
       - path: App/Services/PostgreSQL/Config
       - path: App/Services/Valkey/Config

@@ -11,6 +11,17 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Settings › Email and alert emails (branch 1.1, added 2026-12-10)
+
+- [ ] On a Mac where Sign-in already sent email: Settings › Email is filled in from it and asks for the password again; Sign-in keeps sending until then.
+- [ ] Set up a real mail server (for example your email provider's SMTP with an app password): Send Test Email arrives, with the From name and address you chose.
+- [ ] Turn on Email alerts (warnings), then cause one (stop MariaDB's process so it keeps stopping, or fill the disk below the limit): one email arrives within a minute, and no more for the same alert within 6 hours.
+- [ ] With "Every alert", an app's next steps reminder is emailed too.
+- [ ] Change the mail server in Settings › Email: Sign-in (with email on) uses the new one, its Email pane shows it, and a code email from Authelia arrives.
+- [ ] Remove the mail server: Sign-in's email turns off and its messages go to Codes.
+- [ ] A wrong password: Settings › Email shows "Last alert email failed…", and Activity says so once.
+- [ ] Keychain Access shows "MacServ: Mail server"; Remove MacServ from This Mac deletes it.
+
 ### Next steps stay in view (branch 1.1, added 2026-12-10)
 
 - [ ] Install an app with next steps (Baïkal or Kanboard): the install sheet shows them in a Next steps box.

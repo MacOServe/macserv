@@ -104,7 +104,7 @@ final class SignInModule: ServiceModule {
         }
 
         if settings.email?.needsPassword == true, !Self.exists(SignInPaths.secret(SignInPaths.emailPasswordFile)) {
-            throw MacServError("Enter the mail server's password in Sign-in › Settings › Email, or turn email off.")
+            throw MacServError("Enter the mail server's password in Settings › Email, or turn Sign-in's email off.")
         }
 
         let sites = protectedSites

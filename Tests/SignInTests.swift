@@ -178,6 +178,7 @@ struct SignInTests {
         let layout = SignInRenderer.Layout(messages: "/tmp/messages.txt")
         #expect(SignInRenderer.autheliaConfig(settings, sites: [], layout: layout).contains("filesystem:\n    filename: '/tmp/messages.txt'"))
         email.username = "it's me"
+        email.senderName = "Sign-in"
         settings.email = email
         let config = SignInRenderer.autheliaConfig(settings, sites: [], layout: layout)
         #expect(config.contains("  smtp:\n    address: 'submissions://smtp.example.com:465'"))

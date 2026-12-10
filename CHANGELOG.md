@@ -4,6 +4,8 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 
 ## 1.1 (in progress)
 
+- **Alerts by email.** **Settings › Email** sets up one mail server for everything MacServ sends, with the password in your keychain. Turn on **Email alerts** to get each alert as it appears (warnings only, or everything), at most every 6 hours for the same one. Sign-in now uses this mail server too: its **Email** pane is just on or off. A mail server you set up in Sign-in moves to Settings › Email; type its password once more there.
+- **Remove MacServ from This Mac** now also deletes the passwords MacServ kept in your keychain.
 - **Next steps stay in view.** When an app has steps to finish after installing (such as Baïkal's or Kanboard's own set-up, which anyone who reaches the site could otherwise do first), they're shown in a box when it's installed, stay beside the app in **Apps**, and appear in Overview until you click **Done**. The first-run assistant now also covers keeping the server running.
 - **New community app: Baïkal**, for calendars and contacts (CalDAV and CardDAV), with a web page to manage accounts. It comes from **Check for New Apps**, so it works in earlier versions too.
 - **After a Restart.** **Settings › General** now shows whether the server comes back by itself: automatic login, FileVault, MacServ opening at login, and starting up after a power cut, with buttons to the right System Settings. An alert says when container apps set to keep running wouldn't start again after a restart, and when the Mac would stay off after a power cut.

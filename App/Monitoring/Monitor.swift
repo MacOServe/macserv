@@ -32,6 +32,8 @@ final class Monitor {
     var containersEnabled: () -> Bool = { true }
     /// Scheduled tasks, for failure alerts (set by AppModel).
     var tasks: TaskStore?
+    /// Alerts that have just appeared, to email (set by AppModel).
+    var onNewAlerts: (@MainActor ([ServerAlert]) async -> Void)?
     /// Installed apps whose next steps aren't done yet (set by AppModel).
     var unfinishedSetups: () -> [UnfinishedSetup] = { [] }
     /// Run every 30 seconds after the alerts are worked out (Prevent sleep's state, and the web
@@ -189,10 +191,13 @@ final class Monitor {
         alerts = raw.filter { previousIDs.contains($0.id) && !dismissed.contains($0.id) }
         previousIDs = rawIDs
 
+        var appeared: [ServerAlert] = []
         for alert in alerts where !announced.contains(alert.id) {
             announced.insert(alert.id)
+            appeared.append(alert)
             if notificationsEnabled { notify(alert) }
         }
+        if !appeared.isEmpty, let onNewAlerts { Task { await onNewAlerts(appeared) } }
     }
 
     private func notify(_ alert: ServerAlert) {

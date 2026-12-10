@@ -20,7 +20,7 @@ enum Uninstaller {
         "Databases and everything else in /Library/MacServ, and MacServ's settings in /Library/Application Support/MacServ",
         "MacServ's containers and their volumes (apps' data in containers)",
         "MacServ's hidden accounts, its test addresses in /etc/hosts, and this Mac's trust in its test certificates",
-        "Your MacServ settings, and its privileged helper",
+        "Your MacServ settings, the passwords it kept in your keychain (Valkey's and the mail server's), and its privileged helper",
     ]
 
     /// What's kept, for the confirmation.
@@ -103,6 +103,7 @@ enum Uninstaller {
         }
         SettingsFile.isFrozen = true
         try? FileManager.default.removeItem(at: SettingsFile.directory)
+        for account in [ValkeyModule.keychainAccount, MailSettings.keychainAccount] { Keychain.deletePassword(for: account) }
         if let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first {
             try? FileManager.default.removeItem(at: caches.appendingPathComponent("MacServ"))
         }

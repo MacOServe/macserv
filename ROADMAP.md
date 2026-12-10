@@ -36,7 +36,7 @@ The aim of 1.1 is a server a small office can rely on, run by someone who isn't 
 - **Remote access with WireGuard.** A VPN set up for you, with a QR code or file for each person's phone or laptop, so people reach the server's apps away from the office without opening them to the internet. Only one port to forward on the router, which MacServ explains (and checks from outside where it can).
 - **Off-site backups.** Encrypted, scheduled backups of databases, app data and chosen folders to cloud storage (Backblaze B2, S3, OneDrive, another Mac), with restore tests. [Duplicati](https://duplicati.com) is the likely choice (a web interface, encryption, versioning, many destinations); restic is the leaner alternative. MacServ would point it at what to back up, including its database backups.
 - **Calendars and contacts.** Done as a community app: [Baïkal](https://sabre.io/baikal/), a CalDAV and CardDAV server with a web page for accounts, that Calendar and Contacts on Macs, iPhones and iPads set up from an address. Still to do: back up its data (it lives in container volumes, which folder backups don't reach) and accounts from Sign-in or the directory.
-- **Alerts by email,** now that Sign-in can send it: services down, disk filling, certificates expiring, backups failing.
+- **Alerts by email** (done on the 1.1 branch). **Settings › Email** holds one mail server for MacServ's alerts and Sign-in's messages. Still to do: an email when an alert clears, and a daily summary.
 
 **Easier to run**
 

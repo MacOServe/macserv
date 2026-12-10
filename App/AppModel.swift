@@ -15,6 +15,7 @@ final class AppModel {
     let backups: BackupsStore
     let power: PowerStore
     let apps: AppsStore
+    let mail: MailStore
     #if DASHBOARD
     let dashboard: DashboardStore
     #endif
@@ -81,6 +82,11 @@ final class AppModel {
         #if SIGN_IN
         let signIn = SignInModule()
         #endif
+        #if SIGN_IN
+        mail = MailStore(activity: activity, legacy: signIn.settings.email)
+        #else
+        mail = MailStore(activity: activity)
+        #endif
         let php = PHPModule()
         apache.php = php
         php.websitesUsing = { [weak apache] formula in apache?.websitesUsing(php: formula) ?? [] }
@@ -104,6 +110,12 @@ final class AppModel {
         monitor.containers = containers
         monitor.tasks = tasks
         monitor.unfinishedSetups = { [weak self] in self?.apps.unfinishedSetups ?? [] }
+        monitor.onNewAlerts = { [weak self] alerts in await self?.mail.send(newAlerts: alerts) }
+        mail.onChange = { [weak self] in
+            #if SIGN_IN
+            await self?.passMailToSignIn()
+            #endif
+        }
         monitor.activeServices = { [weak self] in self?.activeServices ?? [] }
         monitor.containersEnabled = { [weak self] in self?.components.isEnabled(.containers) ?? true }
         monitor.every30Seconds = { [weak self] in
@@ -124,6 +136,25 @@ final class AppModel {
         }
         #endif
     }
+
+    #if SIGN_IN
+    /// Sign-in sends through Settings › Email's server, if its email is on: it keeps a copy (its
+    /// configuration is made from its own settings) and its own copy of the password.
+    func passMailToSignIn() async {
+        guard let controller = controller(id: "signin"), let module = controller.module as? SignInModule,
+              module.settings.email != nil else { return }
+        var copy = mail.settings.server
+        copy?.senderName = "Sign-in"
+        do {
+            try await module.setEmail(copy, password: mail.password, in: controller.context)
+            if controller.isRunning, !(await controller.applySettings()) {
+                throw MacServError(controller.lastError ?? "Sign-in didn't take the change.")
+            }
+        } catch {
+            activity.add("Sign-in", "Couldn't use the new mail settings: \(error.localizedDescription)", isError: true)
+        }
+    }
+    #endif
 
     /// launchd jobs from services MacServ no longer has (the Stage 0 test web server).
     private static let retiredDaemonLabels = [MSConstants.managedLabelPrefix + "sample-web"]
