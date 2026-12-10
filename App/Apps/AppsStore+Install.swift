@@ -282,10 +282,16 @@ extension AppsStore {
             // it's installed at the same address.
             let folder = AppRequest.folder(for: request.domain)
             for item in recipe.folders {
-                try FileManager.default.createDirectory(atPath: AppRecipes.folderPath(folder, item.name), withIntermediateDirectories: true)
+                if let chosen = request.folders[item.name] {
+                    // One you already have: it must still be there, and MacServ leaves it as it is.
+                    try AppRequest.checkChosenFolder(chosen, label: definition.choosableFolders.first { $0.name == item.name }?.label ?? item.name)
+                } else {
+                    try FileManager.default.createDirectory(atPath: AppRecipes.folderPath(folder, item.name), withIntermediateDirectories: true)
+                }
             }
             services.folder = folder
-            app.dataFolder = folder
+            // Its own folder, if it has one (chosen folders are yours, so they aren't its data folder).
+            if recipe.folders.contains(where: { request.folders[$0.name] == nil }) { app.dataFolder = folder }
         }
         let container = AppRecipes.container(appID: definition.id, name: containerName, recipe: recipe, siteURL: siteURL, request: request,
                                              others: model.containers.containers, excludingPorts: reservedPorts, services: services)
@@ -331,9 +337,25 @@ extension AppsStore {
                 try await waitForAnswer(port: port, seconds: 300, what: definition.name)
             }
         }
+        var shown: [String] = []
         if let name = recipe.shownSecret, let value = services.secrets[name] {
-            oneTimeSecret = "\(definition.name)'s secret: \(value)\n(It's also in Containers › \(container.name) › Environment.)"
+            shown.append("\(definition.name)'s secret: \(value)\n(It's also in Containers › \(container.name) › Environment.)")
         }
+        if let wanted = recipe.logValue {
+            // Some apps make up a first password and only write it in their log.
+            var found: String?
+            for _ in 0..<max(1, wanted.seconds / 3) where found == nil {
+                found = AppRecipes.logValue(wanted.pattern, in: await model.containers.logs(container, lines: 500))
+                if found == nil { try? await Task.sleep(for: .seconds(3)) }
+            }
+            if let found {
+                shown.append("\(wanted.label): \(found)")
+            } else {
+                activity.add("Apps", "\(definition.name)'s \(wanted.label.lowercased()) wasn't in its log yet. Look in Containers › \(container.name) › Logs.")
+                shown.append("\(wanted.label): not in its log yet. Look in Containers › \(container.name) › Logs.")
+            }
+        }
+        if !shown.isEmpty { oneTimeSecret = shown.joined(separator: "\n\n") }
     }
 
     /// Installs a Homebrew package of PostgreSQL extensions (such as pgvector) if PostgreSQL

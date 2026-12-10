@@ -66,6 +66,16 @@ struct AppDefinition: Identifiable, Sendable {
     var addressPrompt = "app.example.com"
     var controls = Controls()
     var source = Source.builtIn
+    /// Folders the installer lets you choose (container apps' profiles).
+    var choosableFolders: [ChoosableFolder] = []
+
+    struct ChoosableFolder: Sendable, Equatable {
+        /// The profile's folder name: by default, this folder inside the app's own folder.
+        let name: String
+        /// What it's for, such as Audiobooks.
+        let label: String
+        let readOnly: Bool
+    }
 
     var kindTitle: String {
         switch kind {
@@ -167,6 +177,9 @@ struct AppRequest: Equatable, Sendable {
     var adminPassword = ""
     /// AdGuard Home: the network address of this Mac its DNS answers on.
     var dnsAddress = ""
+    /// Folders chosen in the installer, by the profile's folder name. Ones not here are made in
+    /// the app's own folder.
+    var folders: [String: String] = [:]
 
     func validate(_ definition: AppDefinition) throws {
         guard WebSite.isHostName(domain) else {
@@ -202,10 +215,34 @@ struct AppRequest: Equatable, Sendable {
                 throw MacServError("Use an administrator password of at least 10 characters.")
             }
         }
+        for (name, path) in folders {
+            guard let folder = definition.choosableFolders.first(where: { $0.name == name }) else {
+                throw MacServError("\(definition.name) doesn't have a folder called \(name) to choose.")
+            }
+            try Self.checkChosenFolder(path, label: folder.label)
+        }
     }
 
     /// /Users/Shared/Apps/<address>: where service apps keep their files.
     static func folder(for domain: String) -> String { "/Users/Shared/Apps/\(domain)" }
+
+    /// A folder you chose for an app to use: an existing folder in someone's home folder, in
+    /// /Users/Shared, or on another disk, and not in a Library (where apps keep their settings).
+    static func checkChosenFolder(_ path: String, label: String, fileManager: FileManager = .default) throws {
+        guard PathPolicy.isCleanAbsolutePath(path), !path.contains(where: { $0 == "," || $0 == "=" || $0.isNewline }) else {
+            throw MacServError("The folder for \(label) can't be used: its path has a comma, an equals sign or a line break in it. Rename it, or choose another.")
+        }
+        let parts = path.split(separator: "/").map(String.init)
+        let inUsers = parts.first == "Users" && parts.count >= 3
+        let onDisk = parts.first == "Volumes" && parts.count >= 2
+        guard inUsers || onDisk, !parts.contains("Library") else {
+            throw MacServError("Choose a folder for \(label) in a home folder, in /Users/Shared, or on another disk (not the whole home folder, and not a Library folder).")
+        }
+        var isFolder: ObjCBool = false
+        guard fileManager.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else {
+            throw MacServError("The folder for \(label) (\(path)) isn't there any more. Choose it again.")
+        }
+    }
 }
 
 /// What the WordPress and MediaWiki installers ask for.

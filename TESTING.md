@@ -1,0 +1,65 @@
+# Testing checklist
+
+Things that need checking by hand, on a real Mac, before they count as done. Automated tests
+(`xcodebuild … test`) cover the logic; these cover what only a real install shows: macOS
+permissions, containers, browsers and other devices.
+
+Tick an item when it's checked (`[x]`), add the date and anything you noticed, and move it to
+**Done** at the bottom. Add new items to the top of **To test** as features land.
+
+## To test
+
+### Folders you choose, and values from an app's log (MacServ 0.9.0 beta 6, added 2026-12-10)
+
+Test with a build from Xcode until beta 6 is released.
+
+- [ ] Installer shows **Folders** for a profile with `choose:`; **Choose…** and **Use a New Folder** work, and the path shown is right.
+- [ ] A chosen folder is used as it is; an unchosen one is made in `/Users/Shared/Apps/<address>/`.
+- [ ] A chosen folder in **Documents**, **Desktop** or **Downloads**: can the app read it? (macOS privacy protection may block the container. Note what happens.)
+- [ ] A chosen folder on an external drive: can the app read it?
+- [ ] `read_only: true`: the app can read the folder but not write to it.
+- [ ] **Update** (a new image and a recreated container) keeps using the chosen folder.
+- [ ] Removing the app leaves the chosen folder and its files alone.
+- [ ] Choosing a folder that's refused (a Library folder, the whole home folder) gives a clear message.
+- [ ] `log_value`: the value (such as a first-run password) is shown once after installing (test with qBittorrent).
+- [ ] `log_value` when the value isn't in the log: the installer says where to look, and doesn't fail.
+
+### Community apps (macserv-apps, added 2026-12-10)
+
+For each: install (a test address is fine), check the status light is green, use the app a little,
+then Stop, Start, Update and Remove.
+
+- [ ] **Audiobookshelf**: choose an existing audiobooks folder, leave Podcasts new; create the root account; add a library at `/audiobooks` and see the books; play one on a phone with its app.
+- [ ] **Calibre-Web** (to write): point it at an existing Calibre library.
+- [ ] **qBittorrent** (to write): its temporary password is shown after installing; downloads go to the chosen folder.
+- [ ] **BentoPDF**: merge and split PDFs. *(Basic install checked 2026-12-10.)*
+- [ ] **An Otter Wiki**: register (first account is administrator), edit a page, see its history.
+- [ ] **Kanboard**: log in as admin/admin and change the password; create a board. Its data should be in PostgreSQL (a database named `app_kanboard`).
+- [ ] **FreshRSS**: the administrator you entered can log in; add a feed; feeds refresh by themselves (twice an hour). Use a password without spaces.
+- [ ] **Beszel**: create the administrator; add a system and run its agent there; figures appear.
+- [ ] **Termix**: needs HTTPS; create the first account, turn off sign-ups, connect to a host over SSH.
+- [ ] **Euro-Office Docs**: the secret is shown once; in Nextcloud, the Euro-Office integration app connects, and a document opens and saves.
+
+### New versions and Homebrew (MacServ 0.9.0 beta 2, added 2026-12-04)
+
+- [ ] On a Mac running an older version: Overview shows "MacServ X is available", and **What's New…** opens the release page.
+- [ ] **MacServ › Check for Updates…** says "up to date" on the newest version, and explains when GitHub can't be reached.
+- [ ] Menu bar menu shows the new version when there is one.
+- [ ] Installed with Homebrew: the banner suggests `brew upgrade --cask macserv` instead of downloading.
+- [ ] On another Mac: `brew tap macoserve/tap`, `brew trust macoserve/tap`, `brew install --cask macserv` installs and opens without the Gatekeeper warning (now that releases are notarised).
+- [ ] `brew upgrade --cask macserv` moves to a newer release, and the helper keeps working (or Help's "helper stays off" steps fix it).
+- [ ] `brew uninstall --cask --zap macserv` removes the app, its helper, settings and logs, and leaves websites, databases and apps alone.
+
+### Building from this repository (added 2026-12-10)
+
+- [ ] Run from Xcode in `MacOServe/macserv`: signed with your team (from `Config/Signing.local.xcconfig`), and the helper's approval survives a rebuild.
+
+## Known bugs to check
+
+- [ ] Overview's Power card says "Can sleep" until Power has been opened, even with Prevent sleep on.
+
+## Done
+
+- [x] **BentoPDF**: installs, opens and works. *(2026-12-10)*
+- [x] An Otter Wiki, Beszel, Euro-Office Docs, FreshRSS, Kanboard and Termix: approved after a first look, before publishing. *(2026-12-10)*
+- [x] **Audiobookshelf** with a chosen folder: first look. *(2026-12-10)*

@@ -61,9 +61,11 @@ enum AppRecipes {
         /// Folders on this Mac (under the app's folder; "" is the folder itself) → path in the
         /// container. For data that's big or that you'll want to see, such as photos. Kept when
         /// the app is removed.
-        var folders: [(name: String, path: String)] = []
+        var folders: [(name: String, path: String, readOnly: Bool)] = []
         /// A step MacServ runs after the first start ("immich": make the administrator through its API).
         var afterStart: String?
+        /// A value to find in its log after the first start and show once.
+        var logValue: (label: String, pattern: String, seconds: Int)?
     }
 
     /// Container apps' recipes, from their profiles.
@@ -104,7 +106,12 @@ enum AppRecipes {
         port.access = .thisMac
         container.ports = [port]
         container.mounts = recipe.volumes.map { ManagedContainer.Mount(kind: .volume, volumeName: "\(name)-\($0.suffix)", containerPath: $0.path) }
-            + recipe.folders.map { ManagedContainer.Mount(kind: .folder, hostPath: folderPath(services.folder, $0.name), containerPath: $0.path) }
+            + recipe.folders.map { folder in
+                // A folder chosen in the installer, or one inside the app's own folder.
+                let chosen = request.folders[folder.name]
+                return ManagedContainer.Mount(kind: .folder, hostPath: chosen ?? folderPath(services.folder, folder.name),
+                                              containerPath: folder.path, readOnly: chosen != nil && folder.readOnly)
+            }
         var services = services
         services.siteURL = siteURL
         services.request = request
@@ -113,6 +120,17 @@ enum AppRecipes {
     }
 
     static func folderPath(_ base: String, _ name: String) -> String { name.isEmpty ? base : base + "/" + name }
+
+    /// The first group of `pattern` in a log (the newest match), such as a first-run password.
+    static func logValue(_ pattern: String, in log: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        // The end of the log is enough, and keeps a slow pattern from taking long.
+        let text = String(log.suffix(65_536))
+        guard let match = regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).last, match.numberOfRanges > 1,
+              let range = Range(match.range(at: 1), in: text) else { return nil }
+        let value = text[range].trimmingCharacters(in: .whitespaces)
+        return value.isEmpty || value.count > 200 ? nil : value
+    }
 
     /// SQL that creates extensions in an app's database, run in that database.
     static func createExtensions(_ names: [String]) -> String {

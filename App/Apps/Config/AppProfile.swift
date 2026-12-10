@@ -55,18 +55,40 @@ struct AppProfile: Codable, Equatable, Sendable {
         /// A step MacServ runs after the first start, for apps that need one. Only MacServ's own
         /// (currently "immich"); profiles from elsewhere can't add new ones.
         var afterStart: String?
+        /// A value to find in the app's log after its first start and show once (such as a
+        /// first-run password the app makes up itself).
+        var logValue: LogValue?
         var environment: [String: String]?
 
         enum CodingKeys: String, CodingKey {
             case image, port, volumes, folders, needs, secrets, ready, environment, cpus
             case memoryMB = "memory_mb", postgresExtensions = "postgres_extensions", postgresExtensionFormula = "postgres_extension_formula"
-            case shownSecret = "shown_secret", setupOnly = "setup_only", afterStart = "after_start"
+            case shownSecret = "shown_secret", setupOnly = "setup_only", afterStart = "after_start", logValue = "log_value"
         }
     }
 
     struct Path: Codable, Equatable, Sendable {
         var name: String
         var path: String
+        /// Folders only: the installer offers to use a folder you already have (such as a
+        /// library of books), labelled with this. Without one, it's the app's own folder.
+        var choose: String? = nil
+        /// Folders only: the app can read the folder but not change it.
+        var readOnly: Bool? = nil
+
+        enum CodingKeys: String, CodingKey {
+            case name, path, choose
+            case readOnly = "read_only"
+        }
+    }
+
+    struct LogValue: Codable, Equatable, Sendable {
+        /// What it is, such as "Temporary password".
+        var label: String
+        /// A regular expression whose first group is the value.
+        var pattern: String
+        /// How long to look for it after the app answers (default 60).
+        var seconds: Int?
     }
 
     struct Ready: Codable, Equatable, Sendable {
@@ -138,6 +160,23 @@ struct AppProfile: Codable, Equatable, Sendable {
         for folder in c.folders ?? [] where !(folder.name.isEmpty || folder.name.range(of: #"^[A-Za-z0-9][A-Za-z0-9 _-]{0,40}$"#, options: .regularExpression) != nil) {
             throw fail("folder name “\(folder.name)” should be a simple name (or \"\" for the app's folder itself).")
         }
+        for volume in c.volumes ?? [] where volume.choose != nil || volume.readOnly != nil {
+            throw fail("choose and read_only are for folders, not volumes (\(volume.name)).")
+        }
+        for folder in c.folders ?? [] {
+            if let label = folder.choose {
+                guard !folder.name.isEmpty else { throw fail("a folder you can choose needs a name, not \"\".") }
+                guard (1...60).contains(label.count), !label.contains(where: \.isNewline) else { throw fail("choose should be a short label, such as Audiobooks.") }
+            }
+            if folder.readOnly == true, folder.choose == nil { throw fail("read_only is for folders you choose (\(folder.name)).") }
+        }
+        if let value = c.logValue {
+            guard (1...60).contains(value.label.count), !value.label.contains(where: \.isNewline) else { throw fail("log_value.label should be a short label, such as Temporary password.") }
+            guard (1...300).contains(value.pattern.count), let regex = try? NSRegularExpression(pattern: value.pattern), regex.numberOfCaptureGroups >= 1 else {
+                throw fail("log_value.pattern should be a regular expression with a group for the value, such as \"password: (\\S+)\".")
+            }
+            if let seconds = value.seconds, !(5...600).contains(seconds) { throw fail("log_value.seconds must be 5 to 600.") }
+        }
         for need in c.needs ?? [] where !Self.knownNeeds.contains(need) { throw fail("unknown need “\(need)” (use postgresql or valkey).") }
         if !(c.postgresExtensions ?? []).isEmpty, !(c.needs ?? []).contains("postgresql") { throw fail("postgres_extensions needs postgresql in needs.") }
         for name in c.postgresExtensions ?? [] where name.range(of: #"^[a-z][a-z0-9_-]{0,62}$"#, options: .regularExpression) == nil {
@@ -182,7 +221,10 @@ struct AppProfile: Codable, Equatable, Sendable {
         AppDefinition(id: id, name: name, summary: summary, symbol: symbol ?? "shippingbox", kind: .container, isAvailable: true,
                       fields: (fields ?? []).compactMap { ["admin_user": .adminUser, "admin_email": .adminEmail, "admin_password": .adminPassword][$0] },
                       nextSteps: nextSteps ?? "", needsHTTPS: needsHTTPS ?? false, addressPrompt: addressPrompt ?? "\(id).example.com",
-                      controls: .init(healthPath: healthPath ?? "/", updates: .containerImage), source: source)
+                      controls: .init(healthPath: healthPath ?? "/", updates: .containerImage), source: source,
+                      choosableFolders: (container.folders ?? []).compactMap { folder in
+                          folder.choose.map { AppDefinition.ChoosableFolder(name: folder.name, label: $0, readOnly: folder.readOnly ?? false) }
+                      })
     }
 
     var recipe: AppRecipes.ContainerRecipe {
@@ -197,7 +239,8 @@ struct AppProfile: Codable, Equatable, Sendable {
             needs: (c.needs ?? []).compactMap { $0 == "postgresql" ? .postgresql : $0 == "valkey" ? .valkey : nil },
             secrets: secrets, shownSecret: c.shownSecret, cpus: c.cpus ?? 2,
             postgresExtensions: c.postgresExtensions ?? [], postgresExtensionFormula: c.postgresExtensionFormula,
-            folders: (c.folders ?? []).map { ($0.name, $0.path) }, afterStart: c.afterStart)
+            folders: (c.folders ?? []).map { ($0.name, $0.path, $0.readOnly ?? false) }, afterStart: c.afterStart,
+            logValue: c.logValue.map { ($0.label, $0.pattern, $0.seconds ?? 60) })
     }
 }
 

@@ -472,6 +472,18 @@ private struct AppInstaller: View {
                     }
                 }
             }
+            if !definition.choosableFolders.isEmpty {
+                Section {
+                    ForEach(definition.choosableFolders, id: \.name) { folder in
+                        ChosenFolderRow(folder: folder, chosen: $request.folders[folder.name], domain: request.domain)
+                    }
+                } header: {
+                    Text("Folders")
+                } footer: {
+                    Text("Use folders you already have, or let MacServ make new ones in the app's folder. MacServ never deletes a folder you choose, even when the app is removed.")
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             #if DNS_SERVER
             if definition.fields.contains(.dnsAddress) {
                 Section {
@@ -493,7 +505,7 @@ private struct AppInstaller: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: definition.fields.isEmpty ? 300 : 440)
+        .frame(height: (definition.fields.isEmpty ? 300 : 440) + CGFloat(min(definition.choosableFolders.count, 3)) * 60)
     }
 
     private var addressFooter: String {
@@ -660,3 +672,46 @@ private struct ProfileImportSheet: View {
         }
     }
 }
+
+/// One folder in an app's installer: the app's own (the default) or one you choose.
+private struct ChosenFolderRow: View {
+    let folder: AppDefinition.ChoosableFolder
+    @Binding var chosen: String?
+    let domain: String
+
+    var body: some View {
+        LabeledContent {
+            HStack {
+                if chosen != nil {
+                    Button("Use a New Folder") { chosen = nil }
+                }
+                Button("Choose…") { choose() }
+            }
+        } label: {
+            Text(folder.label)
+            Text(description)
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+        }
+    }
+
+    private var description: String {
+        if let chosen { return chosen + (folder.readOnly ? " (read only)" : "") }
+        let base = domain.isEmpty ? "/Users/Shared/Apps/<address>" : AppRequest.folder(for: domain)
+        return "New: " + AppRecipes.folderPath(base, folder.name)
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose the folder for \(folder.label)."
+        panel.prompt = "Use Folder"
+        if let chosen { panel.directoryURL = URL(fileURLWithPath: chosen) }
+        if panel.runModal() == .OK, let url = panel.url { chosen = url.standardizedFileURL.path }
+    }
+}
+

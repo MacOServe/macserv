@@ -26,7 +26,7 @@ import subprocess
 import sys
 
 FEATURES = ["SIGN_IN", "TEST_ADDRESSES", "DNS_SERVER"]
-SCRIPTS_LEFT_OUT = {"scripts/make-edition", "scripts/export-site", ".github/FUNDING.yml"}
+SCRIPTS_LEFT_OUT = {"scripts/make-edition", "scripts/export-site", ".github/FUNDING.yml", "TESTING.md"}
 
 
 def fail(message):
