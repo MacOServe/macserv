@@ -21,6 +21,7 @@ Tick an item when it's checked (`[x]`), add the date and anything you noticed, a
 - [ ] Changing the address or title and clicking **Save** moves the dashboard; **Turn Off** removes the website, the job (`com.macserv.service.dashboard`), `/Library/MacServ/dashboard` and its hidden account.
 - [ ] Deleting the dashboard's website in **Web › Sites** turns the rest of the dashboard off within a minute.
 - [ ] Light and dark appearance both look right; tiles can be reached with Tab and opened with Return.
+- [ ] A realm on the default website covering `/` asks for a password on the default website only, not on the dashboard or other websites (it used to cover them all).
 - [ ] Any other website: **Options › Only this Mac and the local network** blocks visitors from outside, including on a website with a realm.
 
 ### Upgrades of a service that isn't set up (MacServ 0.9.0 beta 6, added 2026-12-10)
