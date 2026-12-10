@@ -100,3 +100,11 @@ enum ConfigTransaction {
         }
     }
 }
+
+extension ConfigTransaction {
+    /// Whether an upgrade (or a rollback) applies the service's configuration: not for a service
+    /// that isn't set up yet and isn't running, where it could only fail and undo a good upgrade.
+    nonisolated static func configuresAfterUpgrade(isSetUp: Bool, wasRunning: Bool) -> Bool {
+        isSetUp || wasRunning
+    }
+}

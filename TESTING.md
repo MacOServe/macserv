@@ -9,6 +9,11 @@ Tick an item when it's checked (`[x]`), add the date and anything you noticed, a
 
 ## To test
 
+### Upgrades of a service that isn't set up (MacServ 0.9.0 beta 6, added 2026-12-10)
+
+- [ ] With Sign-in never set up (no sign-in page address), upgrading go or caddy in MacServ succeeds instead of saying "The upgrade failed its checks, so MacServ is going back". First run `brew unpin go` if an earlier failed upgrade pinned it.
+- [ ] With Sign-in set up and running, a go or caddy upgrade still checks the new version and rolls back if it fails.
+
 ### Profile versions, and apps moved to the repository (MacServ 0.9.0 beta 6, added 2026-12-10)
 
 - [ ] Uptime Kuma, OpenProject and ONLYOFFICE Docs appear in **Apps**, marked **Community**, after launch (MacServ fetches the repository's profiles by itself when they're over a day old).

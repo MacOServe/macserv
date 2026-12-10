@@ -68,6 +68,8 @@ final class SignInModule: ServiceModule {
         ]
     }
 
+    var isSetUp: Bool { settings.isSetUp }
+
     func applyConfiguration(in context: ServiceContext) async throws -> Bool {
         let settings = self.settings
         try settings.validate()

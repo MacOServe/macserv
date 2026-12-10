@@ -203,8 +203,9 @@ final class ServiceController: Identifiable {
             // Only the version being replaced should remain afterwards, as the rollback point.
             for name in names { try await homebrew.removeOldVersions(name) }
             try await homebrew.upgrade(names, keepPrevious: true)
+            let configure = ConfigTransaction.configuresAfterUpgrade(isSetUp: module.isSetUp, wasRunning: wasRunning)
             do {
-                try await module.applyConfiguration(in: context)
+                if configure { try await module.applyConfiguration(in: context) }
                 if wasRunning {
                     try await restartJobs()
                     try await verifyHealthy()
@@ -217,7 +218,7 @@ final class ServiceController: Identifiable {
                 for name in names where homebrew.rollbackVersion(name) != nil {
                     try await homebrew.rollBack(name)
                 }
-                try await module.applyConfiguration(in: context)
+                if configure { try await module.applyConfiguration(in: context) }
                 if wasRunning { try await restartJobs() }
                 throw MacServError("The new version didn't pass MacServ's checks, so the previous version is back (and pinned). \(error.localizedDescription)")
             }
@@ -231,7 +232,9 @@ final class ServiceController: Identifiable {
         let wasRunning = isRunning
         await perform("Roll back") {
             for name in names { try await context.homebrew.rollBack(name) }
-            try await module.applyConfiguration(in: context)
+            if ConfigTransaction.configuresAfterUpgrade(isSetUp: module.isSetUp, wasRunning: wasRunning) {
+                try await module.applyConfiguration(in: context)
+            }
             if wasRunning {
                 try await restartJobs()
                 try await verifyHealthy()

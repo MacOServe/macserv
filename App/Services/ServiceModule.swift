@@ -46,6 +46,11 @@ protocol ServiceModule: AnyObject {
     @discardableResult
     func applyConfiguration(in context: ServiceContext) async throws -> Bool
 
+    /// False while the service still needs setting up before its configuration can be applied
+    /// (Sign-in, until its sign-in page has an address). An upgrade then only checks the
+    /// packages, so a service nobody uses can't make its formulae roll back.
+    var isSetUp: Bool { get }
+
     /// True if `reload` can pick up new configuration without dropping connections.
     var supportsGracefulReload: Bool { get }
     func reload(in context: ServiceContext) async throws
@@ -76,6 +81,7 @@ protocol ServiceModule: AnyObject {
 }
 
 extension ServiceModule {
+    var isSetUp: Bool { true }
     var addresses: [URL] { [] }
     var supportsGracefulReload: Bool { false }
     func reload(in context: ServiceContext) async throws {}

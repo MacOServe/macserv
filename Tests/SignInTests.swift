@@ -39,6 +39,17 @@ private func proxySite(_ domain: String, port: Int, rule: SignInRule?) -> WebSit
 }
 
 struct SignInTests {
+    /// An upgrade of go or caddy used to fail (and roll back) on a Mac where Sign-in was never set up.
+    @Test func upgradesDontConfigureSignInBeforeItsSetUp() {
+        var settings = SignInSettings()
+        #expect(!settings.isSetUp)
+        settings.portalDomain = "auth.example.test"
+        #expect(settings.isSetUp)
+        #expect(!ConfigTransaction.configuresAfterUpgrade(isSetUp: false, wasRunning: false))
+        #expect(ConfigTransaction.configuresAfterUpgrade(isSetUp: false, wasRunning: true))
+        #expect(ConfigTransaction.configuresAfterUpgrade(isSetUp: true, wasRunning: false))
+    }
+
     @Test func peopleAndSettings() throws {
         try person("alice", groups: ["staff"]).validate()
         for bad in ["Alice", "a b", "a'b", ""] { #expect(throws: (any Error).self, "\(bad)") { try SignInUser.validate(name: bad) } }

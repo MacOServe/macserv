@@ -146,6 +146,9 @@ struct SignInSettings: Codable, Equatable, Sendable {
     }
 
     /// example.com for auth.example.com.
+    /// Sign-in can't be configured until its sign-in page has an address.
+    var isSetUp: Bool { !portalDomain.isEmpty }
+
     var cookieDomain: String {
         let labels = portalDomain.lowercased().split(separator: ".")
         return labels.count >= 3 ? labels.dropFirst().joined(separator: ".") : ""
