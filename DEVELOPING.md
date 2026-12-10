@@ -1,8 +1,8 @@
 # Developing MacServ
 
-Building, signing and releasing MacServ. For what it does and how it fits together, see the [README](README.md).
+Building, signing and releasing MacServ. For what it does, see the [README](README.md).
 <!-- #if ALL_APPS -->
-What still needs checking by hand on a real Mac is in [TESTING.md](TESTING.md).
+How it works inside is in [ARCHITECTURE.md](ARCHITECTURE.md), and what still needs checking by hand on a real Mac is in [TESTING.md](TESTING.md).
 <!-- #endif -->
 
 ## Building
