@@ -23,6 +23,14 @@ struct DashboardSettingsView: View {
                     }
                 }
                 TextField("Address", text: $domain, prompt: Text(DashboardStore.suggestedDomain()))
+                if let right = DashboardPaths.bonjourCorrection(for: chosenDomain, localHostName: DashboardStore.localHostName()) {
+                    HStack {
+                        Text("Other devices can't find “\(chosenDomain.lowercased())”: this Mac's Bonjour name is “\(right)” (System Settings › General › Sharing › Local hostname).")
+                            .foregroundStyle(.orange).font(.callout)
+                        Spacer()
+                        Button("Use \(right)") { domain = right }
+                    }
+                }
                 TextField("Port", value: $port, format: .number.grouping(.never))
                 TextField("Title", text: $title, prompt: Text(Host.current().localizedName ?? "Server"))
                 HStack {

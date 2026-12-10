@@ -4,6 +4,10 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 
 ## Unreleased
 
+## 1.0.0-beta.2 (2026-12-10)
+
+- **Fixed:** the web dashboard's address didn't work on a Mac whose Bonjour name differs from its computer name, such as `Nathans-Mac-Air-M5-2` when another device already has `Nathans-Mac-Air-M5`: nothing answered for the suggested `.local` address, so browsers just waited. MacServ now suggests this Mac's real Bonjour name (System Settings › General › Sharing › Local hostname), and Settings › Dashboard warns when a `.local` address doesn't match it, with a button to use the right one. If you saw this, open Settings › Dashboard, click **Use…** and then **Save**.
+
 ## 1.0.0-beta.1 (2026-12-10)
 
 - **Web dashboard.** An optional page of tiles for your apps and websites, with the server's status: uptime, load, memory, disk, services, alerts and updates waiting. Open it from any device on your local network. Turn it on in **Settings › Dashboard**.
