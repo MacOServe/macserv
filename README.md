@@ -41,7 +41,7 @@ How the app, its privileged helper and each service work inside is in [ARCHITECT
 
 ## Roadmap
 
-1.0 is for early adopters and home networks; 1.1 aims at small businesses (signing in with your organisation's accounts, nothing from Homebrew running as root, set-up wizards). The plans, and why MacServ can't be in the Mac App Store, are in [ROADMAP.md](ROADMAP.md).
+1.0 is for early adopters and home networks. 1.1 aims at small businesses: signing in with your organisation's accounts, nothing from Homebrew running as root, a WireGuard VPN, off-site backups, calendars and contacts, export and import, and set-up wizards. 1.2 adds a companion app for iPhone, iPad and Mac. The details are in [ROADMAP.md](ROADMAP.md).
 
 Mac OS X Server 10.4's reference manuals were the guide for what to bring back; keep your own copies in `Manuals/` (ignored by git, not redistributed).
 

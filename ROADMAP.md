@@ -26,41 +26,50 @@ Where MacServ is going. Nothing after 1.0 is a promise: these are plans and idea
 
 The aim of 1.1 is a server a small office can rely on, run by someone who isn't a server specialist.
 
+**Accounts and security**
+
 - **Use your organisation's accounts.** Sign-in checks passwords against Active Directory or another LDAP directory (Authelia's LDAP backend), so people use the accounts they already have, with groups from the directory deciding who may use what. Sign-in also becomes an OpenID Connect provider, so apps that support it (Nextcloud, Forgejo, Immich, Paperless-ngx, Docmost, Outline and others) log people in through Sign-in rather than keeping passwords of their own. SAML: Authelia doesn't do SAML, and most apps MacServ offers speak OpenID Connect; where an organisation already has a SAML identity provider (Entra ID, AD FS, Okta), apps can usually use it directly. Revisit if people need MacServ itself to be a SAML provider.
 - **Nothing from Homebrew runs as root.** Apache runs as `_www` (macOS lets any account listen on ports 80 and 443 when listening on every address), and PHP-FPM runs one pool per account, as that account. The helper itself stays root, because creating accounts, installing launchd jobs and changing system settings need it; it only ever runs macOS's own tools.
-- **Quick set-up wizards** for the common jobs, each a few questions then done: a home server (websites, HTTPS, dashboard), an office file server (shares, people, Time Machine), family photos (Immich), a website with WordPress, a team wiki or documents (Docmost, Outline), passwords (Vaultwarden), and remote access (see below).
+
+**New services**
+
+- **Remote access with WireGuard.** A VPN set up for you, with a QR code or file for each person's phone or laptop, so people reach the server's apps away from the office without opening them to the internet. Only one port to forward on the router, which MacServ explains (and checks from outside where it can).
+- **Off-site backups.** Encrypted, scheduled backups of databases, app data and chosen folders to cloud storage (Backblaze B2, S3, OneDrive, another Mac), with restore tests. [Duplicati](https://duplicati.com) is the likely choice (a web interface, encryption, versioning, many destinations); restic is the leaner alternative. MacServ would point it at what to back up, including its database backups.
+- **Calendars and contacts.** A CalDAV and CardDAV server, as Mac OS X Server had, that Calendar and Contacts on Macs, iPhones and iPads set up from an address. Candidates: [Baïkal](https://sabre.io/baikal/) (PHP, so it fits the native stack with MariaDB, like WordPress) or [Radicale](https://radicale.org) (small, no database). Accounts from Sign-in or the directory where possible.
+- **Alerts by email,** now that Sign-in can send it: services down, disk filling, certificates expiring, backups failing.
+
+**Easier to run**
+
+- **Quick set-up wizards** for the common jobs, each a few questions then done: a home server (websites, HTTPS, dashboard), an office file server (shares, people, Time Machine), family photos (Immich), a website with WordPress, a team wiki or documents (Docmost, Outline), passwords (Vaultwarden), remote access (WireGuard), and backups.
+- **Ready after a restart.** Apple's container services only run while someone is logged in, so container apps need automatic login. MacServ checks how the Mac is set up (automatic login, opening at login, power after a power cut, FileVault, which turns automatic login off) and helps put it right, explaining the trade-offs, and says on Overview when container apps won't come back by themselves.
+- **Export and import.** Save MacServ's settings, websites, certificates, databases and app data to one file, and bring them into MacServ on another Mac: for moving to a new Mac, or recovering after losing one.
 - **Docker-compatible API.** MacServ imports `docker-compose.yml` files but doesn't offer Docker's API. [socktainer](https://github.com/socktainer/socktainer) puts one in front of Apple's `container`, so tools that expect Docker (the docker command, Portainer, CI runners) could work.
 - **App updates bring a newer profile.** Today **Update** pulls a newer image for an installed app, but changes in a newer profile (an image tag, settings, extra steps) only reach new installs. Update would show what changes, then recreate the container with the new profile, keeping its data.
 - **Smaller things left from 1.0:** dashboard checks that follow HTTPS and websites bound to one address; help granting Full Disk Access where macOS needs it to delete accounts; an option for the remover to put back macOS's own Apache and Power settings; Let's Encrypt wildcard certificates (DNS checks).
 
-### The Mac App Store
+## 1.2: a companion app
 
-MacServ can't be in the Mac App Store as it is, and taking things off root doesn't change that. The [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) require Mac App Store apps to be sandboxed (2.4.5 i), and forbid requesting root privileges (2.4.5 v), installing code in shared locations (2.4.5 ii), downloading or installing code that adds functionality (2.4.5 iv, 2.5.2), and leaving processes running after the app quits without consent (2.4.5 iii). MacServ's helper, its use of Homebrew and its launchd services are what it is.
+An app for iPhone, iPad and Mac that shows one or more MacServ servers' status, alerts and apps (the dashboard's data, on the local network or through the VPN), with simple actions later. It needs no root and installs nothing, so unlike MacServ it can be in the App Store.
 
-So MacServ stays signed with a Developer ID, notarised, and installed from the website or Homebrew. What could go in the App Store is a **companion**: an app for iPhone, iPad and Mac that shows one or more MacServ servers' status, alerts and apps (the dashboard's data, on the local network or through a VPN), and perhaps simple actions later. It needs no root and installs nothing, so it fits the rules.
+MacServ itself won't be in the Mac App Store: the [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) require apps to be sandboxed, and don't allow root privileges, code installed in shared places or downloaded to add features, or services left running after the app quits (2.4.5, 2.5.2), and those are what a server needs. It stays signed with a Developer ID, notarised, and installed from the website or Homebrew.
 
 ## Later
 
-Possibilities after 1.1, roughly in order of how often they're asked for:
+Possibilities after that, roughly in order of how often they're asked for:
 
-- **Remote access:** a VPN (WireGuard) set up for you, with a QR code for each person's phone or laptop, so people can reach the server's apps away from the office without opening ports.
-- **Off-site backups:** encrypted backups of databases, app data and chosen folders to cloud storage (Backblaze B2, S3, another Mac) with restic, on a schedule, with restore tests.
-- **Alerts by email,** now that Sign-in can send it: services down, disk filling, certificates expiring, backups failing.
-- **Calendars and contacts** (CalDAV and CardDAV), as Mac OS X Server had, through a small native server such as Radicale, or Nextcloud.
 - **DNS and DHCP** for the office network (AdGuard Home already does DNS, and can do DHCP), and local names for the server's apps without editing every computer.
 - **Containers on their own local-network address** (needs Apple's restricted `com.apple.vm.networking` entitlement for bridged networking, or an address alias on the Mac with forwarding).
 - **Firewall rules** (pf), beyond macOS's application firewall.
-- **Moving to a new Mac:** export MacServ's settings, databases and app data from one Mac and import them on another.
 - **Older PHP versions** (the `shivammathur/php` tap) for older websites.
 - **More apps:** Outline, Mattermost, Ghost; and, when they fit, CryptPad, Mastodon, RustDesk, Home Assistant and Syncthing.
-- **Managing it from elsewhere:** admin actions in the dashboard, or MacServ managing another Mac's MacServ.
-- **Samba domain services** and **mail**: big, specialist jobs. Hosted mail and an existing directory (or Sign-in's LDAP) are usually the better choice for a small office, so these are last.
+- **Managing it from elsewhere:** admin actions in the dashboard or the companion app, or MacServ managing another Mac's MacServ.
+- **Samba domain services** and **mail**: big, specialist jobs. Hosted mail and an existing directory are usually the better choice for a small office, so these are last.
 
 ## What a small business might still miss
 
 Compared with a typical small-business server, even after 1.1:
 
-- **Containers run only while someone is logged in.** Apple's container services are per-user, so the Mac needs automatic login (and MacServ opening at login) to bring container apps back after a restart. Native services (Web, PHP, databases, Sign-in) don't have this limit.
+- **Containers run only while someone is logged in.** Apple's container services are per-user. 1.1 helps set up automatic login, but with FileVault on (which turns automatic login off) container apps wait for someone to log in after a restart. Native services (Web, PHP, databases, Sign-in) don't have this limit.
 - **No device management.** Mac OS X Server's Profile Manager has no equivalent here; use an MDM service.
 - **No high availability.** One Mac is one server: a spare Mac and good backups are the plan, not failover.
 - **No UPS integration** beyond what macOS does itself (shutting down on low battery); MacServ doesn't yet show the UPS's state or warn people.
