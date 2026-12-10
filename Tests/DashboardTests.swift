@@ -57,7 +57,9 @@ struct DashboardTests {
         #expect(((json["memory"] as? [String: Any])?["total"] as? Int ?? 0) > 0)
         #expect(((json["disk"] as? [String: Any])?["free"] as? Int ?? 0) > 0)
         #expect((json["load"] as? [Double])?.count == 3)
-        #expect((json["boot"] as? Int ?? 0) > 0)
+        // The real start-up time: after 2020, and not in the future.
+        let boot = json["boot"] as? Int ?? 0
+        #expect(boot > 1_577_836_800 && boot <= Int(Date().timeIntervalSince1970), "boot = \(boot)")
     }
 
     @Test func pageUsesNoOutsideResourcesOrMarkupFromData() {

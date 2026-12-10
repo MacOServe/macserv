@@ -214,7 +214,8 @@ enum DashboardRenderer {
         \(pageLines.joined(separator: "\n"))
         wait
 
-        boot=$(sysctl -n kern.boottime | sed -n 's/.*sec = \\([0-9]*\\).*/\\1/p')
+        # "{ sec = 1765432100, usec = 123456 } …": the seconds, not the microseconds.
+        boot=$(sysctl -n kern.boottime | sed -n 's/^{ sec = \\([0-9]*\\),.*/\\1/p')
         load=$(sysctl -n vm.loadavg | awk '{ print $2 "," $3 "," $4 }')
         cpus=$(sysctl -n hw.ncpu)
         total=$(sysctl -n hw.memsize)
