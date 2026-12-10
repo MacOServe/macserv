@@ -213,6 +213,10 @@ struct ContainerSettingsSheet: View {
     @State private var draft = ContainerDefaults()
     @State private var error: String?
     @State private var choosingFolder = false
+    @State private var dockerOn = false
+    @State private var dockerAnswers: Bool?
+    @State private var dockerWorking = false
+    @State private var dockerError: String?
 
     var body: some View {
         let store = model.containers
@@ -243,6 +247,42 @@ struct ContainerSettingsSheet: View {
                     Text("New containers")
                 } footer: {
                     Text("Check Image puts the data an image declares in volumes, or in folders named after the container (\(draft.folderBase)/name/…), which you can open, copy and back up in the Finder.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Section {
+                    Toggle("Docker-compatible API (socktainer)", isOn: Binding(get: { dockerOn }, set: { on in
+                        dockerWorking = true
+                        dockerError = nil
+                        Task {
+                            defer { dockerWorking = false }
+                            do { try await store.setDockerAPI(on) } catch { dockerError = error.localizedDescription }
+                            dockerOn = store.dockerAPIIsOn
+                            dockerAnswers = dockerOn ? await store.dockerAPIAnswers() : nil
+                        }
+                    }))
+                    .disabled(dockerWorking || model.homebrew.isBusy)
+                    if dockerWorking { ProgressView().controlSize(.small) }
+                    if dockerOn {
+                        LabeledContent("Status", value: dockerAnswers == true ? "Answering" : dockerAnswers == false ? "Not answering (see ~/Library/Logs/MacServ/socktainer.log)" : "Checking…")
+                        if store.dockerCommand(homebrewPrefix: model.homebrew.prefix) == nil {
+                            HStack {
+                                Text("The docker command isn't installed.").foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Install docker and docker compose") {
+                                    Task { try? await model.homebrew.install(["docker", "docker-compose"]) }
+                                }
+                                .disabled(model.homebrew.isBusy)
+                            }
+                        }
+                        Text("In Terminal: docker context use \(DockerAPI.contextName)").font(.callout.monospaced()).textSelection(.enabled)
+                    }
+                    if let dockerError { Text(dockerError).foregroundStyle(.red).font(.callout).textSelection(.enabled) }
+                } header: {
+                    Text("Docker-compatible API")
+                } footer: {
+                    Text("Lets the docker and docker compose commands, and tools made for Docker, run containers here. It runs as you while you're logged in, and anything that can use it can do what you can with containers, including reading your files through them. When it starts, it removes container networks that no container uses.")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -284,7 +324,8 @@ struct ContainerSettingsSheet: View {
         }
         .padding(20)
         .frame(width: 560, height: 600)
-        .onAppear { draft = store.defaults }
+        .onAppear { draft = store.defaults; dockerOn = store.dockerAPIIsOn }
+        .task { if store.dockerAPIIsOn { dockerAnswers = await store.dockerAPIAnswers() } }
         .task { await store.refreshDiskUsage() }
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { draft.folderBase = url.path }

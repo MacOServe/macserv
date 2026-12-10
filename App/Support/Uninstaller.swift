@@ -16,7 +16,7 @@ enum Uninstaller {
 
     /// What's removed, for the confirmation.
     static let removes = [
-        "Every service MacServ runs, and its jobs: Web, PHP, MariaDB, PostgreSQL, Valkey, Sign-in, backups, scheduled tasks, Prevent sleep, the dashboard and apps' services",
+        "Every service MacServ runs, and its jobs: Web, PHP, MariaDB, PostgreSQL, Valkey, Sign-in, backups, scheduled tasks, Prevent sleep, the dashboard, the Docker-compatible API and apps' services",
         "Databases and everything else in /Library/MacServ, and MacServ's settings in /Library/Application Support/MacServ",
         "MacServ's containers and their volumes (apps' data in containers)",
         "MacServ's hidden accounts, its test addresses in /etc/hosts, and this Mac's trust in its test certificates",
@@ -62,6 +62,7 @@ enum Uninstaller {
         if model.containers.systemRunning { await model.containers.stopSystem() }
 
         step("Removing apps' login items")
+        if model.containers.dockerAPIIsOn { try? await model.containers.setDockerAPI(false) }
         for label in model.apps.installed.compactMap(\.launchAgentLabel) {
             await AppsStore.removeLaunchAgent(label, path: AppsStore.jellyfinAgentPath)
         }

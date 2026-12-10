@@ -11,6 +11,14 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Docker-compatible API (branch 1.1, added 2026-12-10)
+
+- [ ] Containers › Settings: turn on Docker-compatible API: socktainer installs if needed, Status says Answering.
+- [ ] Install docker and docker compose (if offered), then `docker context use socktainer`; `docker run --rm alpine echo hi` prints hi; `docker compose up -d` with a small compose file works, and the containers show in `container list`.
+- [ ] Log out and in: it's answering again without opening MacServ.
+- [ ] MacServ's own containers and their networks are untouched after socktainer starts.
+- [ ] Turn it off: the socket stops answering and ~/Library/LaunchAgents/com.macserv.socktainer.plist is gone. Remove MacServ also turns it off.
+
 ### Let's Encrypt through DNS, and wildcards (branch 1.1, added 2026-12-10)
 
 - [ ] With a domain at Cloudflare (or another listed provider) and a DNS-edit token: request `example.com *.example.com` with Check › Through DNS, on the staging server first: it's issued, and Certificates shows "Checked through: DNS, with Cloudflare".

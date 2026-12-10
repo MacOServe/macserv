@@ -43,8 +43,8 @@ final class ContainerStore {
     private(set) var busy: Set<UUID> = []
     private(set) var lastError: String?
 
-    private let homebrew: Homebrew
-    private let activity: ActivityLog
+    let homebrew: Homebrew
+    let activity: ActivityLog
     /// Containers MacServ just stopped on purpose, so the watchdog leaves them alone.
     private var deliberatelyStopped: Set<UUID> = []
 
