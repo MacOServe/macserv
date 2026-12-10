@@ -30,8 +30,8 @@ For each: install (a test address is fine), check the status light is green, use
 then Stop, Start, Update and Remove.
 
 - [ ] **Audiobookshelf**: choose an existing audiobooks folder, leave Podcasts new; create the root account; add a library at `/audiobooks` and see the books; play one on a phone with its app.
-- [ ] **Calibre-Web** (to write): point it at an existing Calibre library.
-- [ ] **qBittorrent** (to write): its temporary password is shown after installing; downloads go to the chosen folder.
+- [ ] **Calibre-Web**: choose an existing Calibre library (the folder with `metadata.db`); log in as admin/admin123 and change the password; enter `/books` as the library; read and download a book; edit a book's details and check Calibre on the Mac sees the change (it runs as root in its container to write to the library: check the files stay yours); remove it and check the library is untouched.
+- [ ] **qBittorrent**: the installer shows "Temporary password (user admin)"; log in and set your own; download a small legal torrent and check it lands in the chosen folder, owned by you; restart it and your password still works; remove it and the downloads stay. (No incoming port, so some torrents are slow.)
 - [ ] **BentoPDF**: merge and split PDFs. *(Basic install checked 2026-12-10.)*
 - [ ] **An Otter Wiki**: register (first account is administrator), edit a page, see its history.
 - [ ] **Kanboard**: log in as admin/admin and change the password; create a board. Its data should be in PostgreSQL (a database named `app_kanboard`).
@@ -63,3 +63,4 @@ then Stop, Start, Update and Remove.
 - [x] **BentoPDF**: installs, opens and works. *(2026-12-10)*
 - [x] An Otter Wiki, Beszel, Euro-Office Docs, FreshRSS, Kanboard and Termix: approved after a first look, before publishing. *(2026-12-10)*
 - [x] **Audiobookshelf** with a chosen folder: first look. *(2026-12-10)*
+- [x] **Calibre-Web** and **qBittorrent**: basic test. *(2026-12-10)*
