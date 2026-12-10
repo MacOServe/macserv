@@ -33,7 +33,7 @@ Requires an Apple silicon Mac with macOS 15 or later (containers need macOS 26).
 
 ## Building and releasing
 
-To build MacServ from source, sign it, or make a release, see [DEVELOPING.md](DEVELOPING.md).
+To build MacServ from source, sign it, or make a release, see [DEVELOPING.md](DEVELOPING.md). What's changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## How it fits together
 

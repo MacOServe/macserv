@@ -38,6 +38,7 @@ If Xcode reports the certificate as invalid ("0 valid identities"), the Mac is p
 
 Set `MARKETING_VERSION` in `project.yml` first (a beta is `1.2.0-beta.1`).
 <!-- #if ALL_APPS -->
+Note each change under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) as you go. For a release, rename that heading to the version and date (`## 1.2.0-beta.1 (2026-12-24)`): `make-release.sh` then writes the release notes (`build/MacServ-<version>-notes.md`: installing, what's new, and the disk image's SHA-256) and prints the `gh release create` command.
 Publish the release on GitHub with the tag `v` plus that version, marked as a pre-release for a beta: MacServ's update check compares that tag with its own version.
 <!-- #endif -->
 

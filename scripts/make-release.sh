@@ -49,4 +49,32 @@ if [ -n "${NOTARY_PROFILE:-}" ]; then
     xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
     xcrun stapler staple "$DMG"
 fi
+# Release notes: this version's section of CHANGELOG.md, with how to install it.
+NOTES="build/MacServ-${VERSION}-notes.md"
+if [ -f CHANGELOG.md ]; then
+    CHANGES=$(awk -v heading="## ${VERSION} " 'index($0, heading) == 1 { found = 1; next } found && /^## / { exit } found' CHANGELOG.md)
+    if [ -z "$(printf '%s' "$CHANGES" | tr -d '[:space:]')" ]; then
+        echo "CHANGELOG.md has no section for ${VERSION}: rename Unreleased to \"${VERSION} (date)\" for the release notes."
+    else
+        {
+            echo "## Installing"
+            echo
+            echo "1. Download **MacServ-${VERSION}.dmg** below, open it, and drag **MacServ** to **Applications**."
+            echo "2. When MacServ asks, allow its helper in **System Settings › General › Login Items & Extensions**."
+            echo
+            echo "Or with Homebrew: \`brew tap macoserve/tap && brew trust macoserve/tap && brew install --cask macserv\`. Already installed with Homebrew? \`brew upgrade --cask macserv\`."
+            echo
+            echo "Needs an Apple silicon Mac with macOS 15 or later (containers need macOS 26)."
+            echo
+            echo "## What's new"
+            printf '%s\n' "$CHANGES"
+            echo
+            echo "Found a problem? Please [open an issue](https://github.com/MacOServe/macserv/issues)."
+            echo
+            echo "SHA-256 of MacServ-${VERSION}.dmg: \`$(shasum -a 256 "$DMG" | cut -d ' ' -f 1)\`"
+        } > "$NOTES"
+        echo "Release notes: $NOTES"
+    fi
+fi
 echo "Made $DMG. Publish it on GitHub as the release v${VERSION} (a pre-release if it's a beta): MacServ checks that tag to find new versions."
+echo "For example: gh release create v${VERSION} \"$DMG\" --title \"MacServ ${VERSION}\" --notes-file \"$NOTES\" --prerelease"
