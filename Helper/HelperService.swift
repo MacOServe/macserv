@@ -16,6 +16,12 @@ final class HelperService: NSObject, MacServHelperProtocol {
         reply(MSConstants.helperProtocolVersion)
     }
 
+    func hasFullDiskAccess(reply: @escaping @Sendable (Bool) -> Void) {
+        let descriptor = open("/Library/Application Support/com.apple.TCC/TCC.db", O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        if descriptor >= 0 { close(descriptor) }
+        reply(descriptor >= 0)
+    }
+
     func installDaemon(specJSON: Data, reply: @escaping @Sendable (String?) -> Void) {
         reply(Self.perform {
             let spec = try JSONDecoder().decode(DaemonSpec.self, from: specJSON)
@@ -107,6 +113,16 @@ final class HelperService: NSObject, MacServHelperProtocol {
             }
             if Launchctl.isLoaded(label) { try Launchctl.bootoutAndWait(label) }
             try Launchctl.disable(label)
+        })
+    }
+
+    func enableSystemService(label: String, reply: @escaping @Sendable (String?) -> Void) {
+        reply(Self.perform {
+            guard MSConstants.conflictingSystemServices.contains(label) else {
+                throw MacServError("MacServ isn't allowed to switch on “\(label)”.")
+            }
+            try Launchctl.enable(label)
+            if !Launchctl.isLoaded(label) { try Launchctl.bootstrap(plistPath: "/System/Library/LaunchDaemons/\(label).plist") }
         })
     }
 

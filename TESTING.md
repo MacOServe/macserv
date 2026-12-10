@@ -11,6 +11,15 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Dashboard checks, Full Disk Access and removing (branch 1.1, added 2026-12-10)
+
+- [ ] Dashboard: a website with HTTPS and Redirect to HTTPS shows up; stop its app (or point it at a folder that errors) and it shows down within a minute. A website bound to one address (Web › Sites › its address) shows up.
+- [ ] The helper updates to version 20 by itself.
+- [ ] Settings › Helper shows Full Disk Access Off; Show Helper selects MacServHelper inside the app in the Finder; drag it into Full Disk Access, switch it on, Check Again: On.
+- [ ] Without it, removing an app with a hidden account (WordPress with its own PHP, Forgejo, SFTPGo) says the account was left, with the buttons; with it, the account is deleted.
+- [ ] Users & Groups: deleting a sharing user without it shows the same help.
+- [ ] Remove MacServ (on a spare Mac or VM): without Full Disk Access it warns first; with "Energy settings to macOS's defaults" ticked, pmset -g shows the defaults and pmset -g sched no repeat; with "macOS's own Apache" ticked, http://localhost/ shows "It works!" from macOS's Apache.
+
 ### Settings › Email and alert emails (branch 1.1, added 2026-12-10)
 
 - [ ] On a Mac where Sign-in already sent email: Settings › Email is filled in from it and asks for the password again; Sign-in keeps sending until then.

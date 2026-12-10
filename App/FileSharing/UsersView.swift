@@ -36,6 +36,7 @@ struct UsersView: View {
                 }
                 if let error = store.lastError {
                     Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).textSelection(.enabled)
+                    if FullDiskAccess.isRefusal(error) { FullDiskAccessHelp() }
                 }
             }
 

@@ -165,3 +165,11 @@ struct SafeFilesTests {
         #expect(count(tree) == 0 && count(tree + "/sub/file.txt") == 0)
     }
 }
+
+struct FullDiskAccessMessageTests {
+    /// The app recognises the helper's refusal by this text, so it must stay in the message.
+    @Test func adviceNamesTheHelper() {
+        #expect(MSConstants.fullDiskAccessAdvice.contains("MacServHelper"))
+        #expect(MSConstants.fullDiskAccessAdvice.contains("Settings › Helper"))
+    }
+}

@@ -278,7 +278,10 @@ final class AppsStore {
             if !app.folder.isEmpty, FileManager.default.fileExists(atPath: app.folder) {
                 try FileManager.default.trashItem(at: URL(fileURLWithPath: app.folder), resultingItemURL: nil)
             }
-            if let account { try? await model.helper.deleteSiteAccount(account) }
+            var accountLeft: String?
+            if let account {
+                do { try await model.helper.deleteSiteAccount(account) } catch { accountLeft = "\(account): \(error.localizedDescription)" }
+            }
             if let folder = app.rootFolder { try await model.helper.removeFile(folder) }
             if let id = app.testCertificateID { try? await model.certificates.delete(id) }
             installed.removeAll { $0.id == app.id }
@@ -289,6 +292,10 @@ final class AppsStore {
             if let database = app.postgresDatabase { kept += " Its PostgreSQL database \(database) is kept (PostgreSQL › Databases)." }
             if let folder = app.dataFolder { kept += " Its files in \(folder) are kept." }
             activity.add("Apps", "Removed \(app.name).\(kept)")
+            if let accountLeft {
+                lastError = "\(app.name) was removed, but its hidden account was left. \(accountLeft)"
+                activity.add("Apps", lastError!, isError: true)
+            }
         } catch {
             lastError = "Couldn't remove \(app.name): \(error.localizedDescription)"
             activity.add("Apps", lastError!, isError: true)

@@ -26,7 +26,11 @@ enum MSConstants {
     static var appsRootDirectory: String { rootDataDirectory + "/apps" }
 
     /// Bump whenever `MacServHelperProtocol` changes, so the app can spot a stale helper.
-    static let helperProtocolVersion = 19
+    static let helperProtocolVersion = 20
+    /// Said wherever macOS refuses to let the helper delete an account. The app recognises it
+    /// (`FullDiskAccess.isRefusal`) and offers buttons to open the setting and show the helper.
+    static let fullDiskAccessAdvice = "macOS asks for Full Disk Access for MacServHelper (inside the MacServ app) to delete accounts: Settings › Helper in MacServ shows how. Then try again."
+
 
     /// macOS's own services that clash with ones MacServ runs, and that the helper may switch off.
     static let conflictingSystemServices: Set<String> = [

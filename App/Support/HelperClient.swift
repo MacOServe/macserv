@@ -257,6 +257,21 @@ final class HelperClient {
         try await callVoid { $0.createSiteAccount(name: name, reply: $1) }
     }
 
+    func enableSystemService(_ label: String) async throws {
+        try await callVoid { $0.enableSystemService(label: label, reply: $1) }
+    }
+
+    func restorePowerDefaults() async throws {
+        try await callVoid { $0.restorePowerDefaults(reply: $1) }
+    }
+
+    /// nil if the helper is older than protocol 20 or doesn't answer.
+    func hasFullDiskAccess() async -> Bool? {
+        try? await call(timeout: .seconds(10)) { helper, finish in
+            helper.hasFullDiskAccess { finish(.success($0)) }
+        }
+    }
+
     func deleteSiteAccount(_ name: String) async throws {
         try await callVoid { $0.deleteSiteAccount(name: name, reply: $1) }
     }

@@ -13,7 +13,7 @@ The web dashboard is a page of tiles for your apps and websites, with the server
 
 ## Tips
 
-- Each app and website has a tile; click one to open it. The dot on a tile shows whether it answers. Below the tiles are uptime, load, memory, disk space, each service, and any alerts.
+- Each app and website has a tile; click one to open it. The dot on a tile shows whether it answers: an app is asked directly, and a website is asked as a visitor would reach it (over HTTPS if it has it). Below the tiles are uptime, load, memory, disk space, each service, and any alerts.
 - Only this Mac and devices on your local network can open the dashboard, even if your router passes internet visitors on to this Mac. It only shows things: nothing on it can change the server.
 - The status is checked every minute, even when MacServ is closed. The tiles, alerts and updates are refreshed while MacServ is open, and the page says when they were last refreshed.
 - The **.local** address works on Macs, iPhones, iPads and most other devices without any DNS setup. If one can't find it, use an address from your own DNS instead.

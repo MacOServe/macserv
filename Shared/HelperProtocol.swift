@@ -10,6 +10,10 @@ import Foundation
     /// Exits straight after replying, so an updated app can replace an outdated helper at once
     /// instead of waiting for it to go idle. (Helpers from protocol 7 on.)
     func quit(reply: @escaping @Sendable () -> Void)
+    /// Whether macOS has given the helper Full Disk Access, which it needs to delete accounts
+    /// (macOS checks the helper itself, not the app). Found by reading macOS's own privacy
+    /// database, which even root can't without it; nothing is read back. (Protocol 20 on.)
+    func hasFullDiskAccess(reply: @escaping @Sendable (Bool) -> Void)
 
     /// Writes (or replaces) the job's plist in /Library/LaunchDaemons. Doesn't start it.
     func installDaemon(specJSON: Data, reply: @escaping @Sendable (String?) -> Void)
@@ -29,6 +33,12 @@ import Foundation
 
     /// Stops and disables one of macOS's own services listed in `MSConstants.conflictingSystemServices`.
     func disableSystemService(label: String, reply: @escaping @Sendable (String?) -> Void)
+    /// Turns one of those back on and starts it (when MacServ is removed, for someone who used
+    /// macOS's own Apache before). (Protocol 20 on.)
+    func enableSystemService(label: String, reply: @escaping @Sendable (String?) -> Void)
+    /// Puts energy settings back to macOS's defaults and cancels the repeating power schedule.
+    /// (Protocol 20 on.)
+    func restorePowerDefaults(reply: @escaping @Sendable (String?) -> Void)
 
     /// Writes a root-owned file under `PathPolicy.writableRoots`. `group` (for example "_www")
     /// lets a service read a file that shouldn't be world-readable; nil means wheel.

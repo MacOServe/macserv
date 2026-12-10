@@ -4,6 +4,9 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 
 ## 1.1 (in progress)
 
+- **Fixed:** the web dashboard showed websites that send visitors to HTTPS as up even when they weren't answering, and websites bound to one address as down. It now asks each website as a visitor would.
+- **Full Disk Access, explained.** macOS checks MacServ's helper, not the app, before letting it delete accounts, so earlier advice to give MacServ Full Disk Access didn't help. **Settings › Helper** now shows whether the helper has it, with buttons to open the setting and show the helper to drag in, and so do Apps, Users & Groups and Remove MacServ when macOS refuses. Removing an app now says when its hidden account was left, rather than leaving it quietly.
+- **Removing MacServ can put back macOS's settings:** Power's energy settings to macOS's defaults with no schedule, and macOS's own Apache switched on again for anyone who used it before.
 - **Alerts by email.** **Settings › Email** sets up one mail server for everything MacServ sends, with the password in your keychain. Turn on **Email alerts** to get each alert as it appears (warnings only, or everything), at most every 6 hours for the same one. Sign-in now uses this mail server too: its **Email** pane is just on or off. A mail server you set up in Sign-in moves to Settings › Email; type its password once more there.
 - **Remove MacServ from This Mac** now also deletes the passwords MacServ kept in your keychain.
 - **Next steps stay in view.** When an app has steps to finish after installing (such as Baïkal's or Kanboard's own set-up, which anyone who reaches the site could otherwise do first), they're shown in a box when it's installed, stay beside the app in **Apps**, and appear in Overview until you click **Done**. The first-run assistant now also covers keeping the server running.

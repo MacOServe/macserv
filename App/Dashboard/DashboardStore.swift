@@ -220,8 +220,7 @@ final class DashboardStore {
         let web = model.controller(id: "apache")?.module as? ApacheModule
         let sites = web?.settings.sites ?? []
 
-        func addPage(id: String, port: Int, path: String, host: String) {
-            let page = DashboardChecks.Page(id: id, url: "http://127.0.0.1:\(port)\(path.hasPrefix("/") ? path : "/" + path)", host: host)
+        func addPage(_ page: DashboardChecks.Page) {
             // A health page that isn't safe to put in the script is left unchecked.
             if (try? DashboardChecks(pages: [page]).validate()) != nil { checks.pages.append(page) }
         }
@@ -238,9 +237,10 @@ final class DashboardStore {
                                        kind: Self.kindName(definition?.kind), colour: DashboardContent.colour(for: app.appID)))
             let path = definition?.controls.healthPath ?? "/"
             if let port = app.port {
-                addPage(id: id, port: port, path: path, host: app.domain)
-            } else {
-                addPage(id: id, port: site?.port ?? 80, path: path, host: app.domain)
+                // Straight to the app, so a stopped app shows as down even behind a working website.
+                addPage(.init(id: id, host: app.domain, port: port, path: path.hasPrefix("/") ? path : "/" + path))
+            } else if let site {
+                addPage(.site(id: id, site, path: path, host: app.domain))
             }
         }
 
@@ -255,7 +255,7 @@ final class DashboardStore {
             content.tiles.append(.init(id: id, name: site.domainName, url: (site.httpsURL ?? site.url)?.absoluteString ?? "",
                                        group: .websites, kind: site.isProxy ? "Website for an app" : "Website",
                                        colour: DashboardContent.colour(for: site.domainName)))
-            addPage(id: id, port: site.port, path: "/", host: site.domainName)
+            addPage(.site(id: id, site))
         }
         content.tiles.sort { ($0.group.rawValue, $0.name.lowercased()) < ($1.group.rawValue, $1.name.lowercased()) }
 

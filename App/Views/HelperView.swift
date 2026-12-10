@@ -3,6 +3,7 @@ import SwiftUI
 struct HelperView: View {
     @Environment(AppModel.self) private var model
     @State private var showingRemove = false
+    @State private var fullDiskAccess: Bool?
 
     private var helper: HelperClient { model.helper }
 
@@ -46,6 +47,24 @@ struct HelperView: View {
             } header: {
                 Text("Helper (runs as root to start services and write their settings)")
             }
+            if helper.isReady {
+                Section {
+                    LabeledContent("Full Disk Access") {
+                        HStack {
+                            switch fullDiskAccess {
+                            case true?: Text("On").foregroundStyle(.green)
+                            case false?: Text("Off").foregroundStyle(.orange)
+                            case nil: Text("Unknown").foregroundStyle(.secondary)
+                            }
+                            Button("Check Again") { Task { fullDiskAccess = await helper.hasFullDiskAccess() } }
+                        }
+                    }
+                    if fullDiskAccess != true { FullDiskAccessHelp() }
+                } footer: {
+                    Text("Only needed to delete the hidden accounts MacServ makes for websites and apps, when you remove an app or MacServ: macOS doesn't let anything delete accounts without it. Without it, those accounts are left behind.")
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section {
                 HStack {
                     Text("Undo everything MacServ set up on this Mac, before you delete the app.")
@@ -58,6 +77,7 @@ struct HelperView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .task(id: helper.isReady) { if helper.isReady { fullDiskAccess = await helper.hasFullDiskAccess() } }
         .formStyle(.grouped)
         .sheet(isPresented: $showingRemove) { RemoveMacServView() }
         .navigationTitle("Helper")
@@ -96,8 +116,10 @@ private struct RemoveMacServView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var confirmation = ""
+    @State private var fullDiskAccess: Bool?
     @State private var step: String?
     @State private var outcome: Uninstaller.Outcome?
+    @State private var putBack = Uninstaller.PutBack()
 
     private static let word = "REMOVE"
 
@@ -115,6 +137,10 @@ private struct RemoveMacServView: View {
                         }
                     }
                     .frame(maxHeight: 160)
+                    if outcome.problems.contains(where: FullDiskAccess.isRefusal) {
+                        Text("macOS didn't let MacServ delete some hidden accounts. They do no harm, but to delete one yourself, run sudo dscl . -delete /Users/NAME and then sudo dscl . -delete /Groups/NAME in Terminal, with the account's name from the list.")
+                            .font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    }
                 }
                 HStack {
                     Spacer()
@@ -136,6 +162,20 @@ private struct RemoveMacServView: View {
                 ForEach(Uninstaller.keeps, id: \.self) { Text("• " + $0) }
                 Text("Databases and apps' data can't be recovered afterwards. Back up anything you need first.")
                     .foregroundStyle(.red)
+                if fullDiskAccess == false {
+                    GroupBox {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Without Full Disk Access for its helper, MacServ can't delete its hidden accounts. Give it first to remove them too.")
+                                .fixedSize(horizontal: false, vertical: true)
+                            FullDiskAccessHelp()
+                            Button("Check Again") { Task { fullDiskAccess = await model.helper.hasFullDiskAccess() } }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                Text("Put back in macOS:").bold().padding(.top, 4)
+                Toggle("Energy settings to macOS's defaults, and no power schedule", isOn: $putBack.power)
+                Toggle("macOS's own Apache, switched on (only if you used it before MacServ: it's off on a new Mac)", isOn: $putBack.apache)
                 TextField("Type \(Self.word) to confirm", text: $confirmation)
                     .textFieldStyle(.roundedBorder)
                 HStack {
@@ -145,7 +185,7 @@ private struct RemoveMacServView: View {
                     Button("Remove MacServ", role: .destructive) {
                         step = "Starting"
                         Task {
-                            outcome = await Uninstaller.removeEverything(model: model) { step = $0 }
+                            outcome = await Uninstaller.removeEverything(model: model, putBack: putBack) { step = $0 }
                         }
                     }
                     .disabled(confirmation != Self.word)
@@ -155,5 +195,6 @@ private struct RemoveMacServView: View {
         .padding(22)
         .frame(width: 560)
         .interactiveDismissDisabled(step != nil)
+        .task { fullDiskAccess = await model.helper.hasFullDiskAccess() }
     }
 }

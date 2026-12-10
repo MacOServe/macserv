@@ -153,7 +153,7 @@ extension HelperService {
         do {
             try record.delete()
         } catch let error as NSError where error.domain == "com.apple.OpenDirectory" && error.code == 4001 {
-            throw MacServError("macOS didn't let MacServ delete \(what). Give MacServ Full Disk Access in System Settings › Privacy & Security › Full Disk Access, then try again.")
+            throw MacServError("macOS didn't let MacServ delete \(what). \(MSConstants.fullDiskAccessAdvice)")
         }
     }
 

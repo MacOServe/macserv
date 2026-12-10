@@ -20,26 +20,47 @@ struct DashboardTests {
     }
 
     @Test func checksRefuseUnsafeValues() {
-        let good = DashboardChecks.Page(id: "a1", url: "http://127.0.0.1:20000/api/health", host: "cloud.example.com")
+        let good = DashboardChecks.Page(id: "a1", host: "cloud.example.com", port: 20000, path: "/api/health")
         #expect(throws: Never.self) { try DashboardChecks(pages: [good]).validate() }
         var outside = good
-        outside.url = "http://example.com/"
+        outside.address = "example.com"
         #expect(throws: (any Error).self) { try DashboardChecks(pages: [outside]).validate() }
         var quote = good
-        quote.url = "http://127.0.0.1:20000/'$(reboot)'"
+        quote.path = "/'$(reboot)'"
         #expect(throws: (any Error).self) { try DashboardChecks(pages: [quote]).validate() }
         var host = good
         host.host = "a b"
         #expect(throws: (any Error).self) { try DashboardChecks(pages: [host]).validate() }
+        var port = good
+        port.port = 0
+        #expect(throws: (any Error).self) { try DashboardChecks(pages: [port]).validate() }
         let label = DashboardChecks.Service(id: "apache", labels: ["com.apple.something"])
         #expect(throws: (any Error).self) { try DashboardChecks(services: [label]).validate() }
+    }
+
+    /// Websites are asked for as visitors reach them: over HTTPS when they have it (not the
+    /// redirect to it), and on the address they're bound to.
+    @Test func websiteChecksFollowHTTPSAndAddress() {
+        var site = WebSite()
+        site.domainName = "www.example.com"
+        var page = DashboardChecks.Page.site(id: "w", site)
+        #expect(page.url == "http://www.example.com:80/" && page.resolve == "www.example.com:80:127.0.0.1")
+        site.https = true
+        site.redirectToHTTPS = true
+        site.address = "192.168.1.20"
+        page = .site(id: "w", site, path: "wp-login.php")
+        #expect(page.url == "https://www.example.com:443/wp-login.php" && page.resolve == "www.example.com:443:192.168.1.20")
+        site.address = "fd00::20"
+        #expect(DashboardChecks.Page.site(id: "w", site).resolve == "www.example.com:443:[fd00::20]")
+        site.address = "0.0.0.0"
+        #expect(DashboardChecks.Page.site(id: "w", site).address == "127.0.0.1")
     }
 
     /// Runs the real script (writing to a temporary folder) and reads what it wrote.
     @Test func statusScriptWritesValidJSON() async throws {
         let checks = DashboardChecks(
             services: [.init(id: "nothing", labels: [MSConstants.managedLabelPrefix + "no-such-job"])],
-            pages: [.init(id: "closed", url: "http://127.0.0.1:1/", host: "closed.example.com")])
+            pages: [.init(id: "closed", host: "closed.example.com", port: 1), .init(id: "tls", https: true, host: "tls.example.com", port: 1)])
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("dashboard-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -53,7 +74,7 @@ struct DashboardTests {
         let data = try Data(contentsOf: URL(fileURLWithPath: output))
         let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect((json["services"] as? [String: String]) == ["nothing": "stopped"])
-        #expect((json["tiles"] as? [String: String]) == ["closed": "down"])
+        #expect((json["tiles"] as? [String: String]) == ["closed": "down", "tls": "down"])
         #expect(((json["memory"] as? [String: Any])?["total"] as? Int ?? 0) > 0)
         #expect(((json["disk"] as? [String: Any])?["free"] as? Int ?? 0) > 0)
         #expect((json["load"] as? [Double])?.count == 3)

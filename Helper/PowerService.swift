@@ -20,6 +20,13 @@ extension HelperService {
         })
     }
 
+    func restorePowerDefaults(reply: @escaping @Sendable (String?) -> Void) {
+        reply(Self.perform {
+            try Tool.check("/usr/bin/pmset", ["restoredefaults"])
+            try Tool.check("/usr/bin/pmset", ["repeat", "cancel"])
+        })
+    }
+
     func scheduleRestart(date: String, reply: @escaping @Sendable (String?) -> Void) {
         reply(Self.perform {
             try PowerEvents.validate(scheduleDate: date)

@@ -30,10 +30,18 @@ enum Uninstaller {
         "Homebrew and the packages MacServ installed (remove them with brew uninstall if you like)",
         "Database backups made by MacServ, in /Library/MacServ/mariadb/backups and /Library/MacServ/postgresql/backups",
         "Logs in /Library/Logs/MacServ",
-        "Settings MacServ changed in macOS itself: macOS's own Apache stays off, and Power's schedules and energy settings stay as set (change them in System Settings)",
+        "Settings MacServ changed in macOS itself, unless you choose below: macOS's own Apache stays off, and Power's schedules and energy settings stay as set",
     ]
 
-    static func removeEverything(model: AppModel, step: (String) -> Void) async -> Outcome {
+    /// What to put back in macOS itself, if the person removing MacServ asks.
+    struct PutBack: Sendable {
+        /// Turn macOS's own Apache on again (it's off on a new Mac; only for someone who used it).
+        var apache = false
+        /// Energy settings back to macOS's defaults, and no repeating power schedule.
+        var power = false
+    }
+
+    static func removeEverything(model: AppModel, putBack: PutBack = PutBack(), step: (String) -> Void) async -> Outcome {
         var outcome = Outcome()
         func attempt(_ what: String, _ body: () async throws -> Void) async {
             do { try await body() } catch { outcome.problems.append("\(what): \(error.localizedDescription)") }
@@ -108,6 +116,17 @@ enum Uninstaller {
             try? FileManager.default.removeItem(at: caches.appendingPathComponent("MacServ"))
         }
         UserDefaults.standard.removePersistentDomain(forName: MSConstants.appBundleIdentifier)
+
+        if putBack.power {
+            step("Putting Power back to macOS's defaults")
+            await attempt("Power settings") { try await helper.restorePowerDefaults() }
+        }
+        if putBack.apache {
+            step("Turning macOS's own Apache back on")
+            for label in MSConstants.conflictingSystemServices.sorted() {
+                await attempt("macOS's Apache") { try await helper.enableSystemService(label) }
+            }
+        }
 
         step("Removing the helper")
         await helper.unregister()

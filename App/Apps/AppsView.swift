@@ -29,6 +29,7 @@ struct AppsView: View {
                 }
                 if let error = store.lastError, installing == nil {
                     Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red).textSelection(.enabled)
+                    if FullDiskAccess.isRefusal(error) { FullDiskAccessHelp() }
                 }
                 availableHeader
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {

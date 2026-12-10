@@ -131,13 +131,31 @@ struct DashboardChecks: Equatable, Sendable {
         var labels: [String]
     }
 
+    /// A page asked for as a visitor would: by name (so Apache picks the right website, and
+    /// HTTPS gets the right certificate) but connecting to this Mac, on the address the website
+    /// listens on. HTTPS websites are asked over HTTPS, so a redirect to HTTPS isn't taken for
+    /// the site answering. The certificate isn't checked: this is only whether it answers.
     struct Page: Equatable, Sendable {
         /// The tile's id.
         var id: String
-        /// Asked on this Mac, e.g. http://127.0.0.1:20001/api/health.
-        var url: String
-        /// Sent as the Host header, for websites that Apache picks by name.
+        var https = false
+        /// The name asked for, such as cloud.example.com.
         var host: String
+        /// Connected to: 127.0.0.1, or the address a website is bound to.
+        var address = "127.0.0.1"
+        var port: Int
+        var path = "/"
+
+        /// For a website: over HTTPS if it has it, on its own address if it has one.
+        static func site(id: String, _ site: WebSite, path: String = "/", host: String? = nil) -> Page {
+            let bound = !site.address.isEmpty && !["0.0.0.0", "::"].contains(site.address)
+            return Page(id: id, https: site.https, host: host ?? site.domainName, address: bound ? site.address : "127.0.0.1",
+                        port: site.https ? site.httpsPort : site.port, path: path.hasPrefix("/") ? path : "/" + path)
+        }
+
+        /// curl's --resolve value: name, port and address (IPv6 in brackets).
+        var resolve: String { "\(host):\(port):\(address.contains(":") ? "[\(address)]" : address)" }
+        var url: String { "\(https ? "https" : "http")://\(host):\(port)\(path)" }
     }
 
     var services: [Service] = []
@@ -152,10 +170,12 @@ struct DashboardChecks: Equatable, Sendable {
         }
         for page in pages {
             guard page.id.range(of: id, options: .regularExpression) != nil else { throw MacServError("“\(page.id)” isn't a valid tile id.") }
-            guard page.url.range(of: #"^http://127\.0\.0\.1:[0-9]{1,5}/[A-Za-z0-9._~/?=&%-]*$"#, options: .regularExpression) != nil else {
-                throw MacServError("“\(page.url)” isn't an address on this Mac.")
-            }
             guard WebSite.isHostName(page.host) else { throw MacServError("“\(page.host)” isn't a valid host name.") }
+            guard ApacheSettings.isIPAddress(page.address) else { throw MacServError("“\(page.address)” isn't an IP address.") }
+            guard (1...65_535).contains(page.port) else { throw MacServError("\(page.port) isn't a port.") }
+            guard page.path.range(of: #"^/[A-Za-z0-9._~/?=&%-]*$"#, options: .regularExpression) != nil else {
+                throw MacServError("“\(page.path)” isn't a path MacServ can check.")
+            }
         }
     }
 }
@@ -172,7 +192,7 @@ enum DashboardRenderer {
         }
         var pageLines: [String] = []
         for page in checks.pages {
-            pageLines.append("page \(q(page.id)) \(q(page.url)) \(q(page.host)) &")
+            pageLines.append("page \(q(page.id)) \(q(page.url)) \(q(page.resolve)) &")
         }
 
         return """
@@ -199,9 +219,10 @@ enum DashboardRenderer {
             printf '"%s":"%s",' "$id" "$s" >> "$work/services"
         }
 
-        # A page is "up" if it answers with anything but a server error.
+        # A page is "up" if it answers with anything but a server error. It's asked for by name,
+        # connecting to this Mac (--resolve); HTTPS certificates aren't checked (-k).
         page() {
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: $3" "$2" 2>/dev/null)
+            code=$(curl -s -k -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$3" "$2" 2>/dev/null)
             case $code in
                 2??|3??|4??) s=up ;;
                 *) s=down ;;
