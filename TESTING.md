@@ -7,6 +7,8 @@ permissions, containers, browsers and other devices.
 Tick an item when it's checked (`[x]`), add the date and anything you noticed, and move it to
 **Done** at the bottom. Add new items to the top of **To test** as features land.
 
+For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a development Mac (see DEVELOPING.md).
+
 ## To test
 
 ### Turning the dashboard off, and deleting accounts (MacServ 0.9.0 beta 6, added 2026-12-10)

@@ -25,6 +25,23 @@ xcodebuild -scheme MacServ -resolvePackageDependencies
 
 If Xcode says **Missing package product 'Yams'** (usually after DerivedData was deleted while the project was open), use **File › Packages › Resolve Package Versions**, or close and reopen the project. **File › Packages › Reset Package Caches** is the last resort.
 
+## Starting again from a clean Mac
+
+To test MacServ as a new user would see it, `scripts/reset-this-mac.sh` puts a development Mac back to before MacServ:
+
+```sh
+sudo sh scripts/reset-this-mac.sh
+```
+
+Quit MacServ first. It lists what it's about to delete and asks before doing anything. It removes:
+- MacServ's launchd jobs and helper;
+- its folders, including MariaDB's and PostgreSQL's databases;
+- its hidden accounts and test addresses;
+- the containers and volumes it made, and apps' login items;
+- your MacServ settings and Xcode's build folders for MacServ (so the next build fetches Yams again).
+
+If MacServ.app is installed it offers to remove that too. It keeps Homebrew and its packages, website folders, file shares, sharing-only accounts and groups. It's for development Macs; on a Mac you use, the app's **Settings › Helper › Remove MacServ from This Mac** removes MacServ more carefully.
+
 ## Signing
 
 Signing settings come from `Config/Base.xcconfig`. Without anything else the build is ad-hoc signed ("Sign to Run Locally"), which has two drawbacks:
