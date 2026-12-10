@@ -3,7 +3,7 @@
 A Mac-native admin app that brings back much of macOS Server — web hosting, databases, file sharing and directory services — built on Homebrew-installed open-source servers.
 
 - **Website and help:** [macoserve.github.io](https://macoserve.github.io/)
-- **App profiles** (more apps for MacServ, which anyone can add to): [MacOServe/macserv-apps](https://github.com/MacOServe/macserv-apps)
+- **App profiles** (more apps for MacServ, which anyone can add to): [MacOServe/macserv-apps](https://github.com/MacOServe/macserv-apps), with BentoPDF, An Otter Wiki, Beszel, Euro-Office Docs, FreshRSS, Kanboard and Termix so far
 - **Download:** [Releases](https://github.com/MacOServe/macserv/releases) (public beta), or install with [Homebrew](#with-homebrew)
 
 <img src="Help/images/overview.png" alt="MacServ's Overview: services, alerts and this Mac at a glance" width="820">
