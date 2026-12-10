@@ -50,6 +50,7 @@ final class DashboardStore {
         isWorking = true
         lastError = nil
         defer { isWorking = false }
+        await refreshing?.value
         let domain = domain.lowercased().trimmingCharacters(in: .whitespaces)
         do {
             try DashboardSettings.validate(domain: domain, port: port)
@@ -96,6 +97,8 @@ final class DashboardStore {
         } catch {
             lastError = error.localizedDescription
             activity.add("Dashboard", "Couldn't turn the dashboard on: \(error.localizedDescription)", isError: true)
+            // Nothing left half on: no job writing a status nobody can see.
+            if settings.websiteID == nil { await removeEverythingButTheAccount() }
         }
     }
 
@@ -104,19 +107,33 @@ final class DashboardStore {
         isWorking = true
         lastError = nil
         defer { isWorking = false }
+        await refreshing?.value
         do {
             try await removeWebsite(model: model)
-            try await helper.removeDaemon(DashboardPaths.jobLabel)
-            try await helper.removeFile(DashboardPaths.directory)
-            // Its hidden account is kept (it can't log in and has no files now) for turning the
-            // dashboard on again; Remove MacServ from This Mac deletes it.
-            written = [:]
-            settings.websiteID = nil
-            try save()
-            activity.add("Dashboard", "The dashboard is off.")
         } catch {
             lastError = error.localizedDescription
+            return
         }
+        // The website's gone, so it's off: clear up the rest, saying what couldn't be.
+        settings.websiteID = nil
+        try? save()
+        if let problem = await removeEverythingButTheAccount() {
+            lastError = problem
+        } else {
+            activity.add("Dashboard", "The dashboard is off.")
+        }
+    }
+
+    /// The status job and the dashboard's folder. Its hidden account is kept (it can't log in
+    /// and owns nothing then) for turning the dashboard on again; Remove MacServ deletes it.
+    @discardableResult
+    private func removeEverythingButTheAccount() async -> String? {
+        var problems: [String] = []
+        do { try await helper.removeDaemon(DashboardPaths.jobLabel) } catch { problems.append(error.localizedDescription) }
+        do { try await helper.removeFile(DashboardPaths.directory) } catch { problems.append(error.localizedDescription) }
+        written = [:]
+        lastContent = nil
+        return problems.isEmpty ? nil : problems.joined(separator: " ")
     }
 
     private func removeWebsite(model: AppModel) async throws {
@@ -134,24 +151,40 @@ final class DashboardStore {
 
     // MARK: - Keeping it current
 
+    /// The refresh under way, which turning on or off waits for.
+    private var refreshing: Task<Void, Never>?
+
     /// Rewrites what changed. Called at launch and as MacServ's monitor runs.
     func refresh(model: AppModel) async {
-        guard settings.isOn, helper.isReady, !isWorking else { return }
-        // The website was deleted in Web › Sites: turn the rest of the dashboard off too.
-        guard website(model: model) != nil else {
-            settings.websiteID = nil
-            try? save()
-            await turnOff(model: model)
+        guard settings.isOn, helper.isReady, !isWorking, refreshing == nil else { return }
+        let task = Task { await refreshNow(model: model) }
+        refreshing = task
+        await task.value
+        refreshing = nil
+    }
+
+    private func refreshNow(model: AppModel) async {
+        guard website(model: model) == nil else {
+            do { try await writeFiles(model: model) } catch { lastError = error.localizedDescription }
             return
         }
-        do { try await writeFiles(model: model) } catch {
-            lastError = error.localizedDescription
+        // The website was deleted in Web › Sites: turn the rest off too. But only if Web's saved
+        // settings really say so; if they couldn't be read, Web is showing defaults, not a deletion.
+        guard let saved = SettingsFile.load(ApacheSettings.self, name: ApacheModule.settingsName), let id = settings.websiteID,
+              !saved.sites.contains(where: { $0.id == id }) else {
+            lastError = "The dashboard's website isn't in Web's settings just now, so the dashboard was left as it is."
+            return
         }
+        settings.websiteID = nil
+        try? save()
+        await removeEverythingButTheAccount()
+        activity.add("Dashboard", "The dashboard's website was deleted, so the dashboard is off.")
     }
 
     private func writeFiles(model: AppModel) async throws {
         var (content, checks) = Self.describe(model: model, settings: settings)
         try await write(DashboardPaths.page, Data(DashboardRenderer.page().utf8))
+        try await write(DashboardPaths.pageScript, Data(DashboardRenderer.script().utf8))
         // A new script (a new version of MacServ, or new apps) runs straight away, rather than
         // leaving the page on the old one's results for up to a minute.
         if try await write(DashboardPaths.script, Data(try DashboardRenderer.statusScript(checks).utf8)), settings.isOn {

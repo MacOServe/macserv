@@ -345,7 +345,7 @@ extension AppsStore {
             // Some apps make up a first password and only write it in their log.
             var found: String?
             for _ in 0..<max(1, wanted.seconds / 3) where found == nil {
-                found = AppRecipes.logValue(wanted.pattern, in: await model.containers.logs(container, lines: 500))
+                found = await AppRecipes.logValueInBackground(wanted.pattern, in: await model.containers.logs(container, lines: 500))
                 if found == nil { try? await Task.sleep(for: .seconds(3)) }
             }
             if let found {

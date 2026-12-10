@@ -214,7 +214,15 @@ final class ContainerStore {
         var arguments = ["system", "start", "--enable-kernel-install"]
         if let installRoot { arguments += ["--install-root", installRoot] }
         let started = (try? await run(arguments, timeout: .seconds(90))) != nil
-        let responding = started ? await serviceResponds() : false
+        // A few tries: unloading ends every running container, so one slow answer from a busy
+        // Mac isn't enough reason.
+        var responding = false
+        if started {
+            for attempt in 0..<3 where !responding {
+                if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
+                responding = await serviceResponds()
+            }
+        }
         if !responding {
             // One more go from a clean slate, without any network whose saved state an unclean
             // shutdown left unreadable (container-apiserver fails every start until it's gone).
@@ -555,7 +563,8 @@ final class ContainerStore {
                     if self.volumes.contains(where: { $0.name == mount.volumeName }) {
                         try await self.run(["volume", "delete", mount.volumeName])
                     }
-                case .folder where FileManager.default.fileExists(atPath: mount.hostPath):
+                // Not a folder you chose for an app, or one it may only read: those are yours.
+                case .folder where !mount.chosen && !mount.readOnly && FileManager.default.fileExists(atPath: mount.hostPath):
                     try FileManager.default.trashItem(at: URL(fileURLWithPath: mount.hostPath), resultingItemURL: nil)
                     self.activity.add("Containers", "Moved \(mount.hostPath) to the Trash.")
                 default:

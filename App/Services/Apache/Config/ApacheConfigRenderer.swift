@@ -374,11 +374,12 @@ enum ApacheConfigRenderer {
         return out.joined(separator: "\n") + "\n"
     }
 
-    /// The default website's settings. Included at the top level of httpd.conf and inside the
-    /// default `<VirtualHost>` for each address a website uses. It logs to the main logs.
     /// Apache's status page, for MacServ's graphs and health checks. Only this Mac can read it.
     static let statusPath = "/macserv-status"
 
+    /// The default website's settings. Included only inside the default `<VirtualHost>` for
+    /// each address Apache listens on (never at the top level of httpd.conf, where its settings
+    /// would apply to every website). It logs to the main logs.
     static func renderDefaultSite(_ site: WebSite, paths: ApachePaths) -> String {
         let status = [
             "",

@@ -38,15 +38,18 @@ struct ManagedContainer: Codable, Equatable, Sendable, Identifiable {
         var volumeName = ""
         var containerPath = ""
         var readOnly = false
+        /// A folder of yours, chosen for an app: never moved to the Trash by Erase Data.
+        var chosen = false
 
         init(id: UUID = UUID(), kind: Kind = .folder, hostPath: String = "", volumeName: String = "",
-             containerPath: String = "", readOnly: Bool = false) {
+             containerPath: String = "", readOnly: Bool = false, chosen: Bool = false) {
             self.id = id
             self.kind = kind
             self.hostPath = hostPath
             self.volumeName = volumeName
             self.containerPath = containerPath
             self.readOnly = readOnly
+            self.chosen = chosen
         }
 
         init(from decoder: Decoder) throws {
@@ -57,9 +60,10 @@ struct ManagedContainer: Codable, Equatable, Sendable, Identifiable {
             volumeName = try c.decodeIfPresent(String.self, forKey: .volumeName) ?? ""
             containerPath = try c.decodeIfPresent(String.self, forKey: .containerPath) ?? ""
             readOnly = try c.decodeIfPresent(Bool.self, forKey: .readOnly) ?? false
+            chosen = try c.decodeIfPresent(Bool.self, forKey: .chosen) ?? false
         }
 
-        private enum CodingKeys: String, CodingKey { case id, kind, hostPath, volumeName, containerPath, readOnly }
+        private enum CodingKeys: String, CodingKey { case id, kind, hostPath, volumeName, containerPath, readOnly, chosen }
     }
 
     struct Variable: Codable, Equatable, Sendable, Identifiable {

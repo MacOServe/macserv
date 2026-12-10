@@ -125,12 +125,32 @@ final class ProfileCatalog: @unchecked Sendable {
     }
 
     /// Downloads the profiles repository's newest profiles (a tarball of its main branch) and
-    /// keeps its profiles folder. Returns how many it has.
+    /// keeps its profiles folder. Returns how many it has. Two at once share one download.
     func updateCommunityProfiles() async throws -> Int {
+        let task = lock.withLock {
+            if let running = updating { return running }
+            let task = Task { try await Self.download() }
+            updating = task
+            return task
+        }
+        defer { lock.withLock { if updating == task { updating = nil } } }
+        let count = try await task.value
+        reload()
+        return count
+    }
+
+    private var updating: Task<Int, Error>?
+
+    /// The download itself. The new profiles are put together in a folder beside the old ones
+    /// and swapped in at the end. Nothing changes if none could be read; and a profile that's
+    /// now in a form this MacServ can't read (a newer schema) keeps the copy you had, so apps
+    /// that only exist in the repository keep working.
+    private static func download() async throws -> Int {
         guard Edition.communityProfiles, let url = Links.profilesArchive else { throw MacServError("Community app profiles aren't available in this edition.") }
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("macserv-profiles-\(UUID().uuidString.prefix(6))").path
-        try FileManager.default.createDirectory(atPath: scratch, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(atPath: scratch) }
+        let manager = FileManager.default
+        let scratch = manager.temporaryDirectory.appendingPathComponent("macserv-profiles-\(UUID().uuidString.prefix(6))").path
+        try manager.createDirectory(atPath: scratch, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(atPath: scratch) }
         let download = try await ProcessRunner.run("/usr/bin/curl", ["-fsSL", "--proto", "=https", "--max-time", "60", "--max-filesize", "20000000",
                                                                      "-o", scratch + "/profiles.tar.gz", url], timeout: .seconds(70))
         guard download.exitCode == 0 else { throw MacServError("Couldn't download the app profiles: \(download.stderr.trimmingCharacters(in: .whitespacesAndNewlines))") }
@@ -139,20 +159,45 @@ final class ProfileCatalog: @unchecked Sendable {
                                                                    "--include=*/profiles/*.yaml"], timeout: .seconds(60))
         guard unpack.exitCode == 0 else { throw MacServError("Couldn't unpack the app profiles.") }
         let unpacked = scratch + "/profiles"
-        let files = ((try? FileManager.default.contentsOfDirectory(atPath: unpacked)) ?? []).filter { $0.hasSuffix(".yaml") }
-        let manager = FileManager.default
-        try? manager.removeItem(atPath: Self.communityDirectory)
-        try manager.createDirectory(atPath: (Self.communityDirectory as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
-        try manager.createDirectory(atPath: Self.communityDirectory, withIntermediateDirectories: true)
+        let files = ((try? manager.contentsOfDirectory(atPath: unpacked)) ?? []).filter { $0.hasSuffix(".yaml") }
+
+        let staging = communityDirectory + ".new"
+        try? manager.removeItem(atPath: staging)
+        try manager.createDirectory(atPath: staging, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(atPath: staging) }
+        var readable = 0
         for file in files {
             let source = unpacked + "/" + file
             var info = stat()
             // Ordinary files only (no links out of the folder).
             guard lstat(source, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { continue }
-            try manager.copyItem(atPath: source, toPath: Self.communityDirectory + "/" + file)
+            if isReadable(source) {
+                try manager.copyItem(atPath: source, toPath: staging + "/" + file)
+                readable += 1
+            } else if manager.fileExists(atPath: communityDirectory + "/" + file) {
+                try? manager.copyItem(atPath: communityDirectory + "/" + file, toPath: staging + "/" + file)
+            }
         }
-        reload()
-        return files.count
+        guard readable > 0 else {
+            throw MacServError("The profiles repository had no app profiles this version of MacServ can read, so the ones you have are kept.")
+        }
+        let old = communityDirectory + ".old"
+        try? manager.removeItem(atPath: old)
+        if manager.fileExists(atPath: communityDirectory) { try manager.moveItem(atPath: communityDirectory, toPath: old) }
+        do {
+            try manager.moveItem(atPath: staging, toPath: communityDirectory)
+        } catch {
+            try? manager.moveItem(atPath: old, toPath: communityDirectory)
+            throw error
+        }
+        try? manager.removeItem(atPath: old)
+        return readable
+    }
+
+    /// A profile file this version of MacServ can use.
+    static func isReadable(_ path: String) -> Bool {
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8), text.utf8.count <= 64_000 else { return false }
+        return (try? AppProfile.decode(text)) != nil
     }
 
     /// Downloads the repository's profiles if they're more than a day old, or if an installed

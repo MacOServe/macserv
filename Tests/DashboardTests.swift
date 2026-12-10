@@ -63,11 +63,13 @@ struct DashboardTests {
     }
 
     @Test func pageUsesNoOutsideResourcesOrMarkupFromData() {
-        let page = DashboardRenderer.page()
-        #expect(page.contains("macserv.json") && page.contains("live/status.json"))
-        #expect(!page.contains("innerHTML"))
-        #expect(!page.contains("src=") && !page.contains("<link"))
-        #expect(page.contains("Content-Security-Policy"))
+        let page = DashboardRenderer.page(), script = DashboardRenderer.script()
+        #expect(script.contains("macserv.json") && script.contains("live/status.json"))
+        #expect(!script.contains("innerHTML") && !page.contains("innerHTML"))
+        // One script, its own file beside the page; nothing from elsewhere and nothing inline.
+        #expect(page.components(separatedBy: "src=").count == 2 && page.contains(#"<script src="dashboard.js"></script>"#))
+        #expect(!page.contains("<link") && !page.contains("<script>"))
+        #expect(page.contains("script-src 'self';"))
     }
 
     @Test func contentRoundTrips() throws {

@@ -176,7 +176,7 @@ struct ContainerDetailView: View {
                 Task { await store.eraseData(container) }
             }
         } message: {
-            Text("Its volumes are deleted and its folders moved to the Trash, then it's recreated empty. Volumes can't be recovered.")
+            Text("Its volumes are deleted and its folders moved to the Trash (not folders you chose for it, or ones it may only read), then it's recreated empty. Volumes can't be recovered.")
         }
     }
 

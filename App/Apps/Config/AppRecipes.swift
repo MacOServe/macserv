@@ -110,7 +110,7 @@ enum AppRecipes {
                 // A folder chosen in the installer, or one inside the app's own folder.
                 let chosen = request.folders[folder.name]
                 return ManagedContainer.Mount(kind: .folder, hostPath: chosen ?? folderPath(services.folder, folder.name),
-                                              containerPath: folder.path, readOnly: chosen != nil && folder.readOnly)
+                                              containerPath: folder.path, readOnly: chosen != nil && folder.readOnly, chosen: chosen != nil)
             }
         var services = services
         services.siteURL = siteURL
@@ -124,12 +124,38 @@ enum AppRecipes {
     /// The first group of `pattern` in a log (the newest match), such as a first-run password.
     static func logValue(_ pattern: String, in log: String) -> String? {
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
-        // The end of the log is enough, and keeps a slow pattern from taking long.
-        let text = String(log.suffix(65_536))
-        guard let match = regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).last, match.numberOfRanges > 1,
-              let range = Range(match.range(at: 1), in: text) else { return nil }
-        let value = text[range].trimmingCharacters(in: .whitespaces)
-        return value.isEmpty || value.count > 200 ? nil : value
+        // Line by line from the end, each line cut short, so a pattern that backtracks badly
+        // (profiles can come from anyone) only ever sees short text.
+        for line in log.suffix(65_536).split(whereSeparator: \.isNewline).reversed() {
+            let text = String(line.prefix(500))
+            guard let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), match.numberOfRanges > 1,
+                  let range = Range(match.range(at: 1), in: text) else { continue }
+            let value = text[range].trimmingCharacters(in: .whitespaces)
+            return value.isEmpty || value.count > 200 ? nil : value
+        }
+        return nil
+    }
+
+    /// The same, away from the main thread and given up after a few seconds (a runaway
+    /// pattern is left to finish on its own; the installer doesn't wait for it).
+    static func logValueInBackground(_ pattern: String, in log: String) async -> String? {
+        final class Once: @unchecked Sendable {
+            private let lock = NSLock()
+            private var continuation: CheckedContinuation<String?, Never>?
+            init(_ continuation: CheckedContinuation<String?, Never>) { self.continuation = continuation }
+            func resume(_ value: String?) {
+                lock.lock()
+                let waiting = continuation
+                continuation = nil
+                lock.unlock()
+                waiting?.resume(returning: value)
+            }
+        }
+        return await withCheckedContinuation { continuation in
+            let once = Once(continuation)
+            Task.detached(priority: .utility) { once.resume(logValue(pattern, in: log)) }
+            Task.detached { try? await Task.sleep(for: .seconds(5)); once.resume(nil) }
+        }
     }
 
     /// SQL that creates extensions in an app's database, run in that database.

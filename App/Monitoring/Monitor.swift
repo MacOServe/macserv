@@ -69,10 +69,13 @@ final class Monitor {
         }
     }
 
-    /// Stops watching (when MacServ removes itself).
-    func stop() {
-        task?.cancel()
+    /// Stops watching (when MacServ removes itself), once any check under way has finished,
+    /// so nothing it does (rewriting the dashboard, restarting containers) happens afterwards.
+    func stop() async {
+        let running = task
+        running?.cancel()
         task = nil
+        await running?.value
     }
 
     func dismiss(_ alert: ServerAlert) {

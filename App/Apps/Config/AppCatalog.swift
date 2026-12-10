@@ -225,6 +225,12 @@ struct AppRequest: Equatable, Sendable {
         }
     }
 
+    /// True if the path is on a different disk from the start-up disk.
+    static func isAnotherDisk(_ path: String) -> Bool {
+        var info = stat(), root = stat()
+        return stat(path, &info) == 0 && stat("/", &root) == 0 && info.st_dev != root.st_dev
+    }
+
     /// /Users/Shared/Apps/<address>: where service apps keep their files.
     static func folder(for domain: String) -> String { "/Users/Shared/Apps/\(domain)" }
 
@@ -234,11 +240,15 @@ struct AppRequest: Equatable, Sendable {
         guard PathPolicy.isCleanAbsolutePath(path), !path.contains(where: { $0 == "," || $0 == "=" || $0.isNewline }) else {
             throw MacServError("The folder for \(label) can't be used: its path has a comma, an equals sign or a line break in it. Rename it, or choose another.")
         }
-        let parts = path.split(separator: "/").map(String.init)
-        let inUsers = parts.first == "Users" && parts.count >= 3
-        let onDisk = parts.first == "Volumes" && parts.count >= 2
-        guard inUsers || onDisk, !parts.contains("Library") else {
-            throw MacServError("Choose a folder for \(label) in a home folder, in /Users/Shared, or on another disk (not the whole home folder, and not a Library folder).")
+        // Where it really is: a link could lead anywhere, such as /Volumes/Macintosh HD (the
+        // start-up disk) or a Library folder. (APFS usually ignores case, so compare without it.)
+        let real = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        let parts = real.split(separator: "/").map { $0.lowercased() }
+        let inUsers = parts.first == "users" && parts.count >= 3
+        let onDisk = parts.first == "volumes" && parts.count >= 2 && Self.isAnotherDisk(real)
+        let hidden = parts.contains { $0.hasPrefix(".") }
+        guard inUsers || onDisk, !parts.contains("library"), !hidden else {
+            throw MacServError("Choose a folder for \(label) in a home folder, in /Users/Shared, or on another disk (not the whole home folder, a Library folder or a hidden folder).")
         }
         var isFolder: ObjCBool = false
         guard fileManager.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else {

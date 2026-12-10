@@ -16,7 +16,7 @@ final class ApacheModule: ServiceModule {
         """
     let formulae = ["httpd"]
 
-    private static let settingsName = "apache"
+    static let settingsName = "apache"
     let label = MSConstants.managedLabelPrefix + "apache"
 
     private(set) var settings: ApacheSettings

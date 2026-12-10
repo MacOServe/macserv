@@ -8,7 +8,7 @@ let dashboardPage = #"""
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:">
 <title>Server</title>
 <style>
   :root {
@@ -83,7 +83,14 @@ let dashboardPage = #"""
   </div>
   <footer id="footer">Made by MacServ. This page only shows the server; manage it in MacServ.</footer>
 </main>
-<script>
+<script src="dashboard.js"></script>
+</body>
+</html>
+"""#
+
+/// The page's script, a file of its own so the page's Content-Security-Policy allows no inline
+/// scripts at all.
+let dashboardScript = #"""
 "use strict";
 const STALE_SECONDS = 180;
 
@@ -225,8 +232,5 @@ async function refresh() {
 
 refresh();
 setInterval(refresh, 30000);
-</script>
-</body>
-</html>
 """#
 #endif

@@ -50,6 +50,7 @@ enum DashboardPaths {
     /// The status job's folder inside it, the only place its account can write.
     static let live = site + "/live"
     static let page = site + "/index.html"
+    static let pageScript = site + "/dashboard.js"
     static let content = site + "/macserv.json"
     static let status = live + "/status.json"
     static let script = directory + "/status.sh"
@@ -240,5 +241,6 @@ enum DashboardRenderer {
 
     /// The page itself: static, reading the two JSON files. No outside resources.
     static func page() -> String { dashboardPage }
+    static func script() -> String { dashboardScript }
 }
 #endif

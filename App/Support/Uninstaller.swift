@@ -1,12 +1,13 @@
 import Foundation
 
-/// Settings › Helper › Remove MacServ from This Mac: undoes everything MacServ set up, so the Mac
-/// is as it was before (apart from Homebrew's packages, which are yours to keep or remove).
+/// Settings › Helper › Remove MacServ from This Mac: undoes what MacServ set up.
 ///
-/// It deletes MacServ's services and their data (databases included), containers and their
-/// volumes, hidden accounts, test addresses, trust in its test certificates, and its settings.
-/// It never touches website folders, folders chosen for apps, file shares, sharing accounts or
-/// groups, or Homebrew. Each step carries on if another fails, and the failures are reported.
+/// It deletes MacServ's services and their data (databases included, but not their backups),
+/// containers and their volumes, hidden accounts, test addresses, trust in its test certificates,
+/// and its settings. It never touches website folders, folders chosen for apps, file shares,
+/// sharing accounts or groups, or Homebrew. Settings it changed in macOS itself (macOS's own
+/// Apache switched off, Power's schedules and energy settings) stay as they are. Each step
+/// carries on if another fails, and the failures are reported.
 @MainActor
 enum Uninstaller {
     struct Outcome {
@@ -27,7 +28,9 @@ enum Uninstaller {
         "Website folders and folders you chose for apps",
         "File shares, sharing-only accounts and groups (they're macOS's own)",
         "Homebrew and the packages MacServ installed (remove them with brew uninstall if you like)",
+        "Database backups made by MacServ, in /Library/MacServ/mariadb/backups and /Library/MacServ/postgresql/backups",
         "Logs in /Library/Logs/MacServ",
+        "Settings MacServ changed in macOS itself: macOS's own Apache stays off, and Power's schedules and energy settings stay as set (change them in System Settings)",
     ]
 
     static func removeEverything(model: AppModel, step: (String) -> Void) async -> Outcome {
@@ -40,7 +43,7 @@ enum Uninstaller {
             outcome.problems.append("The helper isn't running, so nothing was removed. Turn it on (Settings › Helper), then try again.")
             return outcome
         }
-        model.monitor.stop()
+        await model.monitor.stop()
 
         step("Deleting containers and their volumes")
         for container in model.containers.containers {
@@ -74,9 +77,24 @@ enum Uninstaller {
         }
 
         step("Deleting data and settings")
-        for root in PathPolicy.writableRoots {
-            for entry in (try? FileManager.default.contentsOfDirectory(atPath: root)) ?? [] {
-                await attempt("\(root)/\(entry)") { try await helper.removeFile("\(root)/\(entry)") }
+        // Everything in MacServ's folders, apart from the databases' backups.
+        func remove(_ path: String) async {
+            if keptPaths.contains(path) { return }
+            guard keptPaths.contains(where: { $0.hasPrefix(path + "/") }) else {
+                await attempt(path) { try await helper.removeFile(path) }
+                return
+            }
+            do {
+                for entry in try FileManager.default.contentsOfDirectory(atPath: path) { await remove(path + "/" + entry) }
+            } catch {
+                outcome.problems.append("\(path): couldn't look inside it (\(error.localizedDescription)), so it was left.")
+            }
+        }
+        for root in PathPolicy.writableRoots where FileManager.default.fileExists(atPath: root) {
+            do {
+                for entry in try FileManager.default.contentsOfDirectory(atPath: root) { await remove(root + "/" + entry) }
+            } catch {
+                outcome.problems.append("\(root): couldn't look inside it (\(error.localizedDescription)), so it was left.")
             }
         }
         // Sign-in's Authelia build lives in Homebrew's var folder, which is yours.
@@ -97,6 +115,9 @@ enum Uninstaller {
             : "Removed MacServ from this Mac, with \(outcome.problems.count) problem(s).", isError: !outcome.problems.isEmpty)
         return outcome
     }
+
+    /// Kept: backups of databases, which you may want on this Mac or another.
+    static var keptPaths: [String] { [MariaDBPaths.backupsDirectory, PostgreSQLPaths.backupsDirectory] }
 
     /// MacServ's launchd jobs, from their plists.
     static func installedJobLabels() -> [String] {

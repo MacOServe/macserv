@@ -164,6 +164,10 @@ struct AppProfile: Codable, Equatable, Sendable {
         for folder in c.folders ?? [] where !(folder.name.isEmpty || folder.name.range(of: #"^[A-Za-z0-9][A-Za-z0-9 _-]{0,40}$"#, options: .regularExpression) != nil) {
             throw fail("folder name “\(folder.name)” should be a simple name (or \"\" for the app's folder itself).")
         }
+        var folderNames = Set<String>()
+        for folder in c.folders ?? [] where !folder.name.isEmpty {
+            guard folderNames.insert(folder.name.lowercased()).inserted else { throw fail("the folder name “\(folder.name)” is used twice.") }
+        }
         for volume in c.volumes ?? [] where volume.choose != nil || volume.readOnly != nil {
             throw fail("choose and read_only are for folders, not volumes (\(volume.name)).")
         }
