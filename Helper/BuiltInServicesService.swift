@@ -89,10 +89,11 @@ extension HelperService {
     func readSignInMessages(reply: @escaping @Sendable (Data?, String?) -> Void) {
         let path = SignInFiles.messages
         do {
-            try Self.checkNoSymlinks(path)
             // Sign-in's account owns the folder, so check what's opened really is its own file
-            // (not a link to another file somewhere else).
-            let fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+            // (not a link to another file somewhere else, nor a pipe that would never end).
+            let folder = try SafeFiles.openDirectory((path as NSString).deletingLastPathComponent)
+            defer { close(folder) }
+            let fd = openat(folder, (path as NSString).lastPathComponent, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
             guard fd >= 0 else {
                 if errno == ENOENT { reply(Data(), nil); return }
                 throw MacServError("Couldn't read the messages: \(String(cString: strerror(errno)))")
@@ -100,7 +101,7 @@ extension HelperService {
             let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
             var info = stat()
             guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1,
-                  let account = getpwuid(info.st_uid), String(cString: account.pointee.pw_name).hasPrefix("_ms") else {
+                  let account = getpwuid(info.st_uid), (try? SiteAccounts.validate(name: String(cString: account.pointee.pw_name))) != nil else {
                 throw MacServError("The messages file isn't Sign-in's own.")
             }
             let size = try handle.seekToEnd()

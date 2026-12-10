@@ -21,9 +21,9 @@ struct ShareSpec: Codable, Equatable, Sendable {
 
     static func validate(name: String) throws {
         guard (1...80).contains(name.count),
-              name == name.trimmingCharacters(in: .whitespaces),
+              name == name.trimmingCharacters(in: .whitespaces), !name.hasPrefix("-"),
               !name.contains(where: { "/\\:*?\"<>|".contains($0) || $0.isNewline || $0.unicodeScalars.contains { $0.properties.generalCategory == .control } }) else {
-            throw MacServError("Use a share name of up to 80 characters, without / \\ : * ? \" < > |.")
+            throw MacServError("Use a share name of up to 80 characters, not starting with -, without / \\ : * ? \" < > |.")
         }
     }
 

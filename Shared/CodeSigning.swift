@@ -24,11 +24,25 @@ enum CodeSigning {
     /// the requirement matches nothing.
     static func requirement(forIdentifier identifier: String, adHocBundle: URL? = nil) -> String {
         if let team = teamIdentifierOfCurrentProcess() {
-            return #"identifier "\#(identifier)" and anchor apple generic and certificate leaf[subject.OU] = "\#(team)""#
+            let base = #"identifier "\#(identifier)" and anchor apple generic and certificate leaf[subject.OU] = "\#(team)""#
+            // A release (Developer ID) only trusts other release builds, not development builds
+            // from the same team, which can be debugged and so made to do anything.
+            return currentProcessMatches(developerID) ? base + " and " + developerID : base
         }
         guard let adHocBundle else { return #"identifier "\#(identifier)""# }
         guard let hash = codeHash(of: adHocBundle) else { return #"identifier "\#(identifier)" and never"# }
         return #"identifier "\#(identifier)" and cdhash H"\#(hash)""#
+    }
+
+    /// Signed with a Developer ID Application certificate (the marker Apple puts in it).
+    static let developerID = "certificate leaf[field.1.2.840.113635.100.6.1.13]"
+
+    static func currentProcessMatches(_ requirementText: String) -> Bool {
+        var code: SecCode?, requirement: SecRequirement?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
+              SecRequirementCreateWithString(("anchor apple generic and " + requirementText) as CFString, [], &requirement) == errSecSuccess,
+              let requirement else { return false }
+        return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
     }
 
     /// The code directory hash (hex) of the bundle or program at `url`, for this Mac's architecture.

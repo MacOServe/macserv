@@ -56,9 +56,10 @@ struct ContentCacheStatus: Equatable, Sendable {
 }
 
 enum PrinterNames {
-    /// CUPS queue names: letters, numbers, dashes, underscores and dots.
+    /// CUPS queue names: letters, numbers, dashes, underscores and dots (not starting with a
+    /// dash, which the tools would take for an option).
     static func validate(_ name: String) throws {
-        guard name.range(of: #"^[A-Za-z0-9_.-]{1,127}$"#, options: .regularExpression) != nil else {
+        guard name.range(of: #"^[A-Za-z0-9_.][A-Za-z0-9_.-]{0,126}$"#, options: .regularExpression) != nil else {
             throw MacServError("“\(name)” isn't a printer name.")
         }
     }

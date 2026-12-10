@@ -11,6 +11,9 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 - **New community apps:** Audiobookshelf, BentoPDF, An Otter Wiki, Beszel, Calibre-Web, Euro-Office Docs, FreshRSS, Kanboard, qBittorrent and Termix.
 - **Uptime Kuma, OpenProject and ONLYOFFICE Docs are now community apps**, from **Check for New Apps**. Apps already installed carry on as they are.
 - **App profiles have versions.** When the community repository has a newer version of an app MacServ comes with, MacServ uses it (marked **Updated**), so fixes arrive without a new MacServ.
+- **Security: less runs as root.** Database backups, restores and setup, and Let's Encrypt's lego, now run as an ordinary account (yours, the database's or a hidden one for lego) rather than root. Apache and PHP-FPM still start as root; see ARCHITECTURE.md's known caveat.
+- **Security: a stricter helper.** The helper now works on files through open folders, never following links, so another account can't redirect what it writes, deletes or gives access to. It only gives files to MacServ's service accounts, refuses group-writable files, never reads private keys back, and limits what launchd jobs it installs may be given: no privileged groups, and root jobs only get harmless environment variables. A release build only trusts other release builds.
+- **Fixed:** scheduled PostgreSQL backups connected as a role called `root`, which didn't exist, so they failed.
 - **Fixed:** upgrading Go or Caddy failed and rolled back on a Mac where Sign-in wasn't set up.
 - **Fixed:** a password-protected area on the default website covering the whole site asked for a password on every other website too.
 - **Fixed:** Overview's Power card said "Can sleep" until Power had been opened, even with Prevent sleep on.

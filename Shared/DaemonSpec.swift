@@ -28,6 +28,14 @@ struct DaemonSpec: Codable, Sendable, Equatable {
         MSConstants.appsRootDirectory + "/",
     ]
 
+    /// Groups that would give a job more than its account has.
+    static let privilegedGroups: Set<String> = ["wheel", "admin", "staff", "operator", "daemon", "kmem", "sys", "tty", "certusers"]
+    /// Variables that make a program, or an interpreter it starts, load other code.
+    static let blockedEnvironmentPrefixes = ["DYLD_", "LD_", "PYTHON", "PERL", "RUBY", "NODE_", "MallocStack"]
+    static let blockedEnvironment: Set<String> = ["BASH_ENV", "ENV", "ZDOTDIR", "SHELLOPTS", "PS4", "GCONV_PATH", "IFS", "CDPATH"]
+    /// The only variables a job that runs as root may have.
+    static let rootEnvironment: Set<String> = ["PHP_INI_SCAN_DIR", "LC_ALL", "LANG"]
+
     static func plistPath(for label: String) -> String { "\(MSConstants.launchDaemonsDirectory)/\(label).plist" }
     static func logPath(for label: String) -> String { "\(MSConstants.logsDirectory)/\(label).log" }
 
@@ -60,6 +68,9 @@ struct DaemonSpec: Codable, Sendable, Equatable {
                 throw MacServError("“\(name)” isn't a valid user or group name.")
             }
         }
+        if let groupName, Self.privilegedGroups.contains(groupName) {
+            throw MacServError("A MacServ job can't run with the group “\(groupName)”.")
+        }
         for (key, value) in calendarInterval ?? [:] {
             guard let range = Self.calendarRanges[key], range.contains(value) else {
                 throw MacServError("“\(key) = \(value)” isn't a valid schedule for \(label).")
@@ -68,9 +79,12 @@ struct DaemonSpec: Codable, Sendable, Equatable {
         if let startInterval, !(60...31_536_000).contains(startInterval) {
             throw MacServError("\(label) must repeat every minute to every year.")
         }
+        let runsAsRoot = userName == nil || userName == "root"
         for key in environment.keys {
             guard key.range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: .regularExpression) != nil,
-                  !key.hasPrefix("DYLD_") else {
+                  !Self.blockedEnvironmentPrefixes.contains(where: { key.hasPrefix($0) }),
+                  !Self.blockedEnvironment.contains(key),
+                  !runsAsRoot || Self.rootEnvironment.contains(key) else {
                 throw MacServError("The environment variable “\(key)” isn't allowed.")
             }
         }

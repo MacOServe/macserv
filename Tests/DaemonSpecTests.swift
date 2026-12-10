@@ -39,6 +39,34 @@ struct DaemonSpecTests {
         #expect(throws: MacServError.self) { try spec.validate() }
     }
 
+    @Test func rootJobsOnlyGetHarmlessEnvironment() throws {
+        var spec = spec()
+        spec.environment = ["PHP_INI_SCAN_DIR": ":/Library/Application Support/MacServ/php"]
+        try spec.validate()
+        for key in ["PATH", "HOME", "BASH_ENV", "PERL5OPT", "NODE_OPTIONS", "LD_PRELOAD", "PYTHONPATH"] {
+            spec.environment = [key: "/tmp/x"]
+            #expect(throws: MacServError.self) { try spec.validate() }
+        }
+        // A job running as a service account may have its own HOME and PATH, but still nothing
+        // that loads other code.
+        spec.userName = "_ms1a2b3c4d"
+        spec.environment = ["HOME": "/Library/MacServ/apps/x", "PATH": "/usr/bin:/bin"]
+        try spec.validate()
+        spec.environment = ["RUBYOPT": "-r/tmp/x"]
+        #expect(throws: MacServError.self) { try spec.validate() }
+    }
+
+    @Test func rejectsPrivilegedGroups() throws {
+        var spec = spec()
+        spec.userName = "_www"
+        for group in ["wheel", "admin", "staff"] {
+            spec.groupName = group
+            #expect(throws: MacServError.self) { try spec.validate() }
+        }
+        spec.groupName = "_www"
+        try spec.validate()
+    }
+
     @Test func rejectsOddUserNames() {
         var spec = spec()
         spec.userName = "root; rm -rf /"
@@ -59,6 +87,20 @@ struct DaemonSpecTests {
 }
 
 struct PathPolicyTests {
+    @Test func onlyServiceAccountsGetFiles() throws {
+        for name in ["_www", "_mysql", "_postgres", "_ms1a2b3c4d"] {
+            try PathPolicy.checkOwner(name)
+            try PathPolicy.checkGroup(name)
+        }
+        try PathPolicy.checkGroup("admin")
+        for name in ["root", "admin", "wheel", "nathan", "_ms1a2b3c4", "_sshd"] {
+            #expect(throws: MacServError.self) { try PathPolicy.checkOwner(name) }
+        }
+        for name in ["wheel", "staff", "_sshd"] {
+            #expect(throws: MacServError.self) { try PathPolicy.checkGroup(name) }
+        }
+    }
+
     @Test func allowsFilesInsideTheConfigArea() throws {
         try PathPolicy.checkWritable("/Library/Application Support/MacServ/apache/site.conf")
     }

@@ -2,6 +2,8 @@ import Foundation
 
 /// Implements the helper's XPC interface. Runs as root, so everything is validated first.
 final class HelperService: NSObject, MacServHelperProtocol {
+    /// Names of files the helper never reads back.
+    private static let unreadableNames: Set<String> = ["key.pem", "privkey.pem"]
     private static let allowedSignals: Set<Int32> = [SIGHUP, SIGUSR1, SIGUSR2, SIGTERM, SIGWINCH]
 
     func quit(reply: @escaping @Sendable () -> Void) {
@@ -22,7 +24,7 @@ final class HelperService: NSObject, MacServHelperProtocol {
                 try Self.checkRootOwned(program)
             }
             try Self.prepareLogFile(at: spec.logPath, owner: spec.userName)
-            try Self.writeRootFile(spec.plistData(), to: spec.plistPath, mode: 0o644)
+            try SafeFiles.writeFile(spec.plistData(), to: spec.plistPath, mode: 0o644)
         })
     }
 
@@ -112,14 +114,10 @@ final class HelperService: NSObject, MacServHelperProtocol {
         reply(Self.perform {
             try PathPolicy.checkWritable(path)
             try Self.checkMode(mode)
+            if let group { try PathPolicy.checkGroup(group) }
             let groupID = try group.map(Self.groupID) ?? 0
-            let directory = (path as NSString).deletingLastPathComponent
-            try FileManager.default.createDirectory(
-                atPath: directory, withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o755, .ownerAccountID: 0, .groupOwnerAccountID: 0]
-            )
-            try Self.checkNoSymlinks(path)
-            try Self.writeRootFile(contents, to: path, mode: mode, groupID: groupID)
+            // Only in folders no other account can change, so nothing can be swapped in underneath.
+            try SafeFiles.writeFile(contents, to: path, mode: mode_t(mode), group: groupID, create: true)
         })
     }
 
@@ -127,24 +125,13 @@ final class HelperService: NSObject, MacServHelperProtocol {
         reply(Self.perform {
             try PathPolicy.checkWritable(path)
             try Self.checkMode(mode)
+            if let owner { try PathPolicy.checkOwner(owner) }
+            if let group { try PathPolicy.checkGroup(group) }
             let userID = try owner.map(Self.userID) ?? 0
             let groupID = try group.map(Self.groupID) ?? 0
-            let manager = FileManager.default
-            try manager.createDirectory(
-                atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o755, .ownerAccountID: 0, .groupOwnerAccountID: 0]
-            )
-            try Self.checkNoSymlinks(path)
-            var isDirectory: ObjCBool = false
-            if manager.fileExists(atPath: path, isDirectory: &isDirectory) {
-                guard isDirectory.boolValue else { throw MacServError("“\(path)” exists and isn't a folder.") }
-            } else {
-                try manager.createDirectory(atPath: path, withIntermediateDirectories: false)
-            }
-            try manager.setAttributes(
-                [.posixPermissions: mode, .ownerAccountID: userID, .groupOwnerAccountID: groupID],
-                ofItemAtPath: path
-            )
+            // Through descriptors, never following links: some of these folders are inside
+            // folders a service's account can change.
+            try SafeFiles.makeDirectory(path, mode: mode_t(mode), owner: userID, group: groupID)
         })
     }
 
@@ -154,8 +141,13 @@ final class HelperService: NSObject, MacServHelperProtocol {
             #if SIGN_IN
             guard !path.hasPrefix(SignInFiles.secretsDirectory + "/") else { throw MacServError("Sign-in's secrets can't be read back.") }
             #endif
-            try Self.checkNoSymlinks(path)
-            let fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+            // Private keys never come back out, whichever folder they're in.
+            guard !Self.unreadableNames.contains((path as NSString).lastPathComponent) else {
+                throw MacServError("Private keys can't be read back.")
+            }
+            let parent = try SafeFiles.openRootOnlyParent(path)
+            defer { close(parent) }
+            let fd = openat(parent, (path as NSString).lastPathComponent, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
             guard fd >= 0 else {
                 if errno == ENOENT { reply(nil, nil); return }
                 throw MacServError("Couldn't open “\(path)”: \(String(cString: strerror(errno)))")
@@ -167,6 +159,8 @@ final class HelperService: NSObject, MacServHelperProtocol {
                   info.st_size <= 1_048_576 else {
                 throw MacServError("“\(path)” isn't a configuration file MacServ wrote.")
             }
+            // Files only root may read and that aren't scripts (mode 600) hold secrets.
+            guard info.st_mode & 0o777 != 0o600 else { throw MacServError("“\(path)” holds secrets, so it can't be read back.") }
             reply(try handle.readToEnd() ?? Data(), nil)
         } catch {
             reply(nil, error.localizedDescription)
@@ -176,10 +170,12 @@ final class HelperService: NSObject, MacServHelperProtocol {
     func removeFile(path: String, reply: @escaping @Sendable (String?) -> Void) {
         reply(Self.perform {
             try PathPolicy.checkWritable(path)
-            try Self.checkNoSymlinks(path)
-            if FileManager.default.fileExists(atPath: path) {
-                try FileManager.default.removeItem(atPath: path)
-            }
+            // The folder it's in must be root's alone; what's inside it may belong to a service,
+            // so it's deleted through descriptors, deleting links rather than following them.
+            var info = stat()
+            if lstat(path, &info) != 0, errno == ENOENT { return }   // already gone
+            try SafeFiles.checkParentIsRootOnly(path)
+            try SafeFiles.removeTree(path)
         })
     }
 
@@ -220,26 +216,6 @@ final class HelperService: NSObject, MacServHelperProtocol {
         }
     }
 
-    /// Writes a temporary file that's private from the start, gives it its owner and mode before
-    /// anything is in it, then renames it into place: a secret is never readable by others,
-    /// even for a moment.
-    private static func writeRootFile(_ data: Data, to path: String, mode: Int, groupID: UInt32 = 0) throws {
-        let temporary = (path as NSString).deletingLastPathComponent + "/.macserv-\(UUID().uuidString)"
-        let fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { throw MacServError("Couldn't write “\(path)”: \(String(cString: strerror(errno)))") }
-        var renamed = false
-        defer { if !renamed { unlink(temporary) } }
-        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        guard fchown(fd, 0, groupID) == 0, fchmod(fd, mode_t(mode)) == 0 else {
-            throw MacServError("Couldn't set the permissions on “\(path)”.")
-        }
-        try handle.write(contentsOf: data)
-        try handle.synchronize()
-        try handle.close()
-        guard rename(temporary, path) == 0 else { throw MacServError("Couldn't write “\(path)”: \(String(cString: strerror(errno)))") }
-        renamed = true
-    }
-
     /// A program MacServ put in its own folder: it and every folder above it must belong to root
     /// and be writable by nobody else, so no other account can swap it before it runs as root.
     static func checkRootOwned(_ program: String) throws {
@@ -255,8 +231,8 @@ final class HelperService: NSObject, MacServHelperProtocol {
     }
 
     private static func checkMode(_ mode: Int) throws {
-        guard (0...0o777).contains(mode), mode & 0o002 == 0 else {
-            throw MacServError("Mode \(String(mode, radix: 8)) isn't allowed (world-writable or invalid).")
+        guard (0...0o777).contains(mode), mode & 0o022 == 0 else {
+            throw MacServError("Mode \(String(mode, radix: 8)) isn't allowed (writable by others, or invalid).")
         }
     }
 

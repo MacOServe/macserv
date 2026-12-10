@@ -53,8 +53,12 @@ struct FileSharingSpecTests {
     }
 
     /// The helper's ACL steps (as root on a share); here as you on your own scratch folder.
+    /// Running them twice must leave one entry, not two.
     @Test func accessRoundTripOnARealFolder() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("macserv-acl-\(UUID().uuidString.prefix(8))").path
+        // The real path: /var is a link to /private/var, and the helper's walk refuses links.
+        let temporary = try #require(realpath(NSTemporaryDirectory(), nil))
+        defer { free(temporary) }
+        let folder = (String(cString: temporary) as NSString).appendingPathComponent("macserv-acl-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(atPath: folder + "/sub", withIntermediateDirectories: true)
         try Data("x".utf8).write(to: URL(fileURLWithPath: folder + "/sub/file.txt"))
         defer { try? FileManager.default.removeItem(atPath: folder) }
@@ -71,14 +75,11 @@ struct FileSharingSpecTests {
             process.waitUntilExit()
             return output
         }
+        // The same steps as FileSharingService.setShareAccess.
         func apply(_ access: ShareAccess) throws {
-            for level in [ShareAccess.Level.readOnly, .readWrite] {
-                if let entry = access.entry(for: level) { _ = try run("/bin/chmod", ["-R", "-a", entry, folder]) }
-            }
-            guard let entry = access.entry(for: access.level) else { return }
-            _ = try run("/bin/chmod", ["+a", entry, folder])
-            _ = try run("/usr/bin/find", [folder, "-mindepth", "1", "(", "-type", "f", "-o", "-type", "d", ")",
-                                          "-exec", "/bin/chmod", "+ai", entry, "{}", "+"])
+            let removing = try [ShareAccess.Level.readOnly, .readWrite].compactMap(access.entry(for:)).map(AccessEntry.init)
+            let adding = try access.entry(for: access.level).map { [try AccessEntry($0)] } ?? []
+            try AccessTree.apply(adding: adding, removing: removing, to: folder)
         }
         func current(_ path: String) throws -> [ShareAccess] { ShareAccess.parse(lsOutput: try run("/bin/ls", ["-lde", path])) }
 
@@ -87,7 +88,9 @@ struct FileSharingSpecTests {
 
         var staff = ShareAccess(kind: .group, name: "staff", level: .readWrite)
         try apply(staff)
+        try apply(staff)
         #expect(try current(folder).contains(staff))
+        #expect(try run("/bin/ls", ["-lde", folder]).components(separatedBy: "group:staff").count == 2)
         #expect(try run("/bin/ls", ["-lde", folder + "/sub/file.txt"]).contains("group:staff inherited allow"))
 
         staff.level = .readOnly

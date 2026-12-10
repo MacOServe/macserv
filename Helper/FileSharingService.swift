@@ -76,20 +76,14 @@ extension HelperService {
             case .user: _ = try Self.userID(access.name)
             case .group: _ = try Self.groupID(access.name)
             }
-            // Remove MacServ's entries for them (on the folder and, inherited, inside it). -R
-            // doesn't follow symbolic links; "no matching entry" errors are expected.
-            for level in [ShareAccess.Level.readOnly, .readWrite] {
-                if let entry = access.entry(for: level) {
-                    _ = Tool.run("/bin/chmod", ["-R", "-a", entry, path])
-                }
-            }
-            guard let entry = access.entry(for: access.level) else { return }
-            try Tool.check("/bin/chmod", ["+a", entry, path])
-            // Existing files and folders inside get it as an inherited entry, as new ones will.
-            // Only real folders, and files with no other name (a symbolic or hard link could
-            // reach outside the share), on the share's own disk.
-            _ = Tool.run("/usr/bin/find", [path, "-mindepth", "1", "-xdev", "(", "-type", "d", "-o", "(", "-type", "f", "-links", "1", ")", ")",
-                                           "-exec", "/bin/chmod", "-h", "+ai", entry, "{}", "+"])
+            // Remove MacServ's entries for them (on the folder and, inherited, inside it), then
+            // add the new one: on the folder itself, and inherited on what's inside, as new files
+            // will get it. Through descriptors, never following links: only real folders, and
+            // files with no other name (a hard link could be a file outside the share), on the
+            // share's own disk.
+            let removing = try [ShareAccess.Level.readOnly, .readWrite].compactMap(access.entry(for:)).map(AccessEntry.init)
+            let adding = try access.entry(for: access.level).map { [try AccessEntry($0)] } ?? []
+            try AccessTree.apply(adding: adding, removing: removing, to: path)
         })
     }
 

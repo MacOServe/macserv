@@ -104,16 +104,11 @@ extension HelperService {
             guard fchmod(fd, 0o750) == 0 else { throw MacServError("Couldn't set the permissions on “\(path)”.") }
             var entries = [SiteAccounts.adminEntry(admin)]
             if webServerCanRead { entries.insert(SiteAccounts.webServerReadEntry, at: 0) }
-            // Take away an earlier Apache entry too, when Apache shouldn't read it now.
-            for entry in [SiteAccounts.webServerReadEntry, SiteAccounts.adminEntry(admin)] {
-                _ = Tool.run("/bin/chmod", ["-R", "-a", entry, path])   // so running this again doesn't add duplicates
-            }
-            for entry in entries {
-                try Tool.check("/bin/chmod", ["+a", entry, path])
-                // Folders, and files with no other name (hard links), on this disk only.
-                _ = Tool.run("/usr/bin/find", [path, "-mindepth", "1", "-xdev", "(", "-type", "d", "-o", "(", "-type", "f", "-links", "1", ")", ")",
-                                               "-exec", "/bin/chmod", "-h", "+ai", entry, "{}", "+"])
-            }
+            // Takes away an earlier Apache entry too, when Apache shouldn't read it now; through
+            // the open folder, never following links, skipping hard-linked files and other disks.
+            try AccessTree.apply(adding: try entries.map(AccessEntry.init),
+                                 removing: try [SiteAccounts.webServerReadEntry, SiteAccounts.adminEntry(admin)].map(AccessEntry.init),
+                                 toOpen: fd)
         })
     }
 

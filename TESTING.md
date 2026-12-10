@@ -9,6 +9,20 @@ Tick an item when it's checked (`[x]`), add the date and anything you noticed, a
 
 ## To test
 
+### A stricter helper (MacServ 0.9.0 beta 6, added 2026-12-10)
+
+The helper now does its file work through open folders (helper protocol 19), so check the everyday things it does still work:
+
+- [ ] After updating, the helper is replaced (Settings › Helper shows it running) without a reinstall prompt that won't go away.
+- [ ] Save a change in Web (writes Apache's config) and a website's password (writes the users file, group `_www`).
+- [ ] Turn caching on and off in Web › Settings › Caching (makes and deletes the cache folder).
+- [ ] Turn on Valkey, MariaDB and PostgreSQL on a Mac where they weren't set up (their data folders are made for their accounts).
+- [ ] Give a user read-only access to a shared folder, then read & write, then none: in Terminal, `ls -le` on the folder and a file inside shows one entry, then the other, then none.
+- [ ] A website with its own PHP account: change "Apache can read it" both ways; `ls -le` on the folder shows the `_www` entry come and go, and the admin entry once.
+- [ ] Sign-in › Codes still shows the latest message.
+- [ ] Delete a scheduled task, a backup and a Let's Encrypt certificate (removes their files).
+- [ ] Release build (Developer ID): the app still connects to its helper. A development build of the same version should not be able to use a release helper.
+
 ### Homebrew programs off root (MacServ 0.9.0 beta 6, added 2026-12-10)
 
 - [ ] MariaDB on a fresh Mac: **Install** sets it up (mariadb-install-db now runs as `_mysql`).

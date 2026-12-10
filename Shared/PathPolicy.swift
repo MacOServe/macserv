@@ -21,4 +21,23 @@ enum PathPolicy {
             throw MacServError("The helper isn't allowed to write to “\(path)”.")
         }
     }
+
+    /// The system accounts MacServ's services run as; with MacServ's own hidden accounts, the
+    /// only owners the helper gives files and folders to.
+    static let serviceAccounts: Set<String> = ["_www", "_mysql", "_postgres"]
+
+    static func isServiceAccount(_ name: String) -> Bool {
+        serviceAccounts.contains(name) || (try? SiteAccounts.validate(name: name)) != nil
+    }
+
+    /// Throws unless the helper may make `name` the owner of something.
+    static func checkOwner(_ name: String) throws {
+        guard isServiceAccount(name) else { throw MacServError("The helper doesn't give files to “\(name)”.") }
+    }
+
+    /// Throws unless the helper may make `name` the group of something: a service's own group,
+    /// or `admin` (administrators, who can read MacServ's scripts and backups).
+    static func checkGroup(_ name: String) throws {
+        guard isServiceAccount(name) || name == "admin" else { throw MacServError("The helper doesn't give files to the group “\(name)”.") }
+    }
 }

@@ -26,7 +26,7 @@ enum MSConstants {
     static var appsRootDirectory: String { rootDataDirectory + "/apps" }
 
     /// Bump whenever `MacServHelperProtocol` changes, so the app can spot a stale helper.
-    static let helperProtocolVersion = 18
+    static let helperProtocolVersion = 19
 
     /// macOS's own services that clash with ones MacServ runs, and that the helper may switch off.
     static let conflictingSystemServices: Set<String> = [
