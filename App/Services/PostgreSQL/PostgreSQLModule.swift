@@ -79,7 +79,7 @@ final class PostgreSQLModule: ServiceModule {
             ConfigFile(path: PostgreSQLPaths.setupScript,
                        contents: Data(PostgreSQLSetupScript.render(settings, homebrewPrefix: prefix, adminName: adminName).utf8), permissions: 0o700),
             ConfigFile(path: PostgreSQLPaths.backupScript,
-                       contents: Data(PostgreSQLBackupScript.render(settings, homebrewPrefix: prefix).utf8), permissions: 0o700),
+                       contents: Data(PostgreSQLBackupScript.render(settings, homebrewPrefix: prefix, adminName: adminName, runAs: "_postgres").utf8), permissions: 0o700),
         ]
         let changed = try await ConfigTransaction.apply(files, store: HelperConfigStore(helper: helper)) {
             try await Self.check(settings, server: server)

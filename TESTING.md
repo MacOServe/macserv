@@ -9,6 +9,14 @@ Tick an item when it's checked (`[x]`), add the date and anything you noticed, a
 
 ## To test
 
+### Homebrew programs off root (MacServ 0.9.0 beta 6, added 2026-12-10)
+
+- [ ] MariaDB on a fresh Mac: **Install** sets it up (mariadb-install-db now runs as `_mysql`).
+- [ ] MariaDB **Back Up Now** and a scheduled backup both work, and **Restore…** restores a database (the tools run as your account).
+- [ ] MariaDB: after a Homebrew upgrade of MariaDB, **Upgrade** passes (mariadb-upgrade runs as your account).
+- [ ] PostgreSQL **Back Up Now**, a scheduled backup, and **Restore…** (including a deleted database) all work. Scheduled backups probably failed before this version: the root job connected as a role called `root`.
+- [ ] Let's Encrypt: a new certificate is issued, and **Renew Now** works on an existing one (lego now runs as its own hidden account; its data folder is handed over at the first run). `ls -l` on the certificate's `acme` folder shows the `_ms…` account, and `cert.pem`/`key.pem` are root's.
+
 ### Removing MacServ (MacServ 0.9.0 beta 6, added 2026-12-10) — on a spare Mac or a VM only
 
 - [ ] Set up a few things first: Web with a website, MariaDB with a database, an app in a container, a test address, Sign-in or Valkey (hidden accounts), the dashboard and Prevent sleep.

@@ -79,7 +79,7 @@ final class MariaDBModule: ServiceModule {
             ConfigFile(path: MariaDBPaths.setupScript,
                        contents: Data(MariaDBSetupScript.render(settings, homebrewPrefix: prefix, adminName: adminName).utf8), permissions: 0o700),
             ConfigFile(path: MariaDBPaths.backupScript,
-                       contents: Data(MariaDBBackupScript.render(settings, homebrewPrefix: prefix).utf8), permissions: 0o700),
+                       contents: Data(MariaDBBackupScript.render(settings, homebrewPrefix: prefix, runAs: adminName).utf8), permissions: 0o700),
         ]
         let changed = try await ConfigTransaction.apply(files, store: HelperConfigStore(helper: helper)) {
             try await Self.check(settings, server: server, homebrewPrefix: prefix)
@@ -149,9 +149,10 @@ final class MariaDBModule: ServiceModule {
 
     /// After a new version: mariadb-upgrade updates MariaDB's own tables to match it.
     func afterUpgrade(in context: ServiceContext) async throws {
+        // As your account (which logs in through the socket), not root: the program is Homebrew's.
         let outcome = try await OneShotJob.run(label: jobLabel, arguments: [
-            try tool("mariadb-upgrade", in: context), "--defaults-file=\(MariaDBPaths.config)", "-u", "root",
-        ], helper: context.helper)
+            try tool("mariadb-upgrade", in: context), "--defaults-file=\(MariaDBPaths.config)", "-u", adminName,
+        ], userName: adminName, helper: context.helper)
         guard outcome.succeeded else {
             throw MacServError("mariadb-upgrade failed:\n\(OneShotJob.summary(outcome.output))")
         }

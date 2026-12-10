@@ -230,7 +230,7 @@ final class CertificateStore {
 
         var certificate = ManagedCertificate(name: name, kind: .letsEncrypt, domains: domains, email: email, useStagingServer: staging)
         certificate.id = UUID()
-        try await helper.createDirectory(CertificatePaths.acmeChallengeDirectory)
+        try await prepareLegoAccount()
         // Readable, so the app can see when cert.pem arrives; lego keeps its own data in a private subfolder.
         try await helper.createDirectory(CertificatePaths.folder(certificate.id))
         try await helper.writeFile(CertificatePaths.legoScript(certificate.id),
@@ -261,6 +261,31 @@ final class CertificateStore {
         try await helper.startDaemon(renew.label)
         await refreshInfo()
         activity.add("Certificates", "Let's Encrypt issued a certificate for \(domains.joined(separator: ", ")). It renews automatically.")
+    }
+
+    /// lego's hidden account, and the folder for Let's Encrypt's checks, which it writes to.
+    private func prepareLegoAccount() async throws {
+        if getpwnam(CertificatePaths.legoAccount) == nil { try await helper.createSiteAccount(CertificatePaths.legoAccount) }
+        try await helper.createDirectory(CertificatePaths.acmeChallengeDirectory, mode: 0o755, owner: CertificatePaths.legoAccount)
+    }
+
+    /// Brings Let's Encrypt certificates' scripts up to date with this version of MacServ (run at
+    /// launch): since 0.9.0 beta 6, lego runs as its own account rather than root.
+    func updateLegoScripts() async {
+        let letsEncrypt = certificates.filter { $0.kind == .letsEncrypt }
+        guard !letsEncrypt.isEmpty, let prefix = homebrew.prefix else { return }
+        do {
+            try await prepareLegoAccount()
+            for certificate in letsEncrypt {
+                let path = CertificatePaths.legoScript(certificate.id)
+                let text = Data(LegoScript.render(certificate, lego: "\(prefix)/bin/lego", apacheLabel: Self.apacheLabel).utf8)
+                if (try? await helper.readConfigFile(path)) != text {
+                    try await helper.writeFile(path, contents: text, mode: 0o700)
+                }
+            }
+        } catch {
+            activity.add("Certificates", "Couldn't update Let's Encrypt's scripts: \(error.localizedDescription)", isError: true)
+        }
     }
 
     /// Renews a Let's Encrypt certificate now, whether or not it's due.

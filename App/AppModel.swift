@@ -136,6 +136,7 @@ final class AppModel {
         for controller in activeServices { await controller.syncConfiguration() }
         // Checked at launch too, but that's skipped if the helper wasn't answering yet.
         await keepAwake.refresh()
+        await certificates.updateLegoScripts()
         #if DASHBOARD
         await dashboard.refresh(model: self)
         #endif

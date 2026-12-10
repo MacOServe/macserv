@@ -309,4 +309,7 @@ Bars turn orange at 80% and red at 95%, and the figures are always written out t
 
 ## Known caveat
 
-Service programs run from `/opt/homebrew`, which your user account can write to. In principle, anything running as you could replace a binary that a root service later runs. Plain `sudo brew services` has the same weakness. Services that can drop privileges (Apache, PHP-FPM) are configured to do so. Tightening this further is on the list for the security pass.
+Service programs run from `/opt/homebrew`, which your user account can write to, so anything running as you could replace a program that a service later runs. Plain `sudo brew services` has the same weakness. MacServ keeps Homebrew's programs away from root wherever it can:
+
+- **Off root:** MariaDB, PostgreSQL, Valkey, Sign-in, the dashboard and apps' services run as their own accounts. The database scripts that launchd runs as root (set-up, backups, restores) run only macOS's own tools themselves, and start each Homebrew program with `/usr/bin/sudo -u`: MariaDB's as `_mysql` (set-up) or your account (backups, restores, `mariadb-upgrade`), PostgreSQL's as `_postgres`. Root writes the backup files, and restores read them through standard input. Let's Encrypt's script likewise runs `lego` as its own hidden account, which owns lego's data and the folder for Let's Encrypt's checks; root reads lego's files only through that account, so a tampered lego can't make root copy anything else.
+- **Still root:** Apache's and PHP-FPM's main processes start as root and run requests as `_www` or each website's account. Moving them off root (Apache as `_www`, which macOS allows on ports 80 and 443 when listening on every address; one PHP-FPM per account) is planned after 1.0.

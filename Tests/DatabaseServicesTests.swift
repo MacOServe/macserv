@@ -147,7 +147,7 @@ struct PostgreSQLTests {
 
         // Backup, then a restore over a changed database (which saves it first)…
         let script = root + "/backup.sh"
-        try Data(PostgreSQLBackupScript.render(settings, homebrewPrefix: prefix, run: root, backups: root + "/backups").utf8)
+        try Data(PostgreSQLBackupScript.render(settings, homebrewPrefix: prefix, adminName: me, runAs: nil, run: root, backups: root + "/backups").utf8)
             .write(to: URL(fileURLWithPath: script))
         try FileManager.default.createDirectory(atPath: root + "/backups", withIntermediateDirectories: true)
         let backup = try runTool("/bin/sh", [script, "backup"])

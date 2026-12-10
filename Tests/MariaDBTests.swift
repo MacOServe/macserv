@@ -109,7 +109,7 @@ struct MariaDBIntegrationTests {
         let setupScript = "\(folder)/setup.sh"
         let marker = "\(folder)/.set-up"
         try Data(MariaDBSetupScript.render(settings, homebrewPrefix: "/opt/homebrew", adminName: me, config: config,
-                                           data: "\(folder)/data", marker: marker, user: me).utf8)
+                                           data: "\(folder)/data", marker: marker, user: me, runAsUser: false).utf8)
             .write(to: URL(fileURLWithPath: setupScript))
 
         // A partial set-up from a failed attempt (system files only) is cleared and redone.
@@ -174,10 +174,10 @@ struct MariaDBIntegrationTests {
         _ = try sql(MariaDBSQL.createUser("x", host: "localhost", password: "a'; DROP DATABASE shop; -- "))
         #expect(try sql("SHOW DATABASES LIKE 'shop';").output.contains("shop"))
 
-        // The backup script (client: you, rather than root).
+        // The backup script, run as you (no sudo).
         let script = "\(folder)/backup.sh"
-        try Data(MariaDBBackupScript.render(settings, homebrewPrefix: "/opt/homebrew", config: config,
-                                            backups: "\(folder)/backups", client: "").utf8)
+        try Data(MariaDBBackupScript.render(settings, homebrewPrefix: "/opt/homebrew", runAs: nil, config: config,
+                                            backups: "\(folder)/backups").utf8)
             .write(to: URL(fileURLWithPath: script))
         let backup = try shell("/bin/sh", [script, "backup"])
         #expect(backup.output.contains("MACSERV-RESULT ok"), "\(backup.output)")

@@ -95,7 +95,7 @@ struct LegoScriptTests {
         var certificate = ManagedCertificate(name: "", kind: .letsEncrypt, domains: ["www.example.com", "example.com"], email: "me@example.com")
         certificate.useStagingServer = true
         let text = LegoScript.render(certificate, lego: "\(folder)/lego", apacheLabel: "com.macserv.service.test-not-loaded",
-                                     folder: folder, legoData: "\(folder)/acme", webroot: "\(folder)/webroot")
+                                     account: nil, folder: folder, legoData: "\(folder)/acme", webroot: "\(folder)/webroot")
         try Data(text.utf8).write(to: URL(fileURLWithPath: "\(folder)/lego.sh"))
         return (folder, "\(folder)/lego.sh")
     }
