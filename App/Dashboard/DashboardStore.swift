@@ -108,7 +108,8 @@ final class DashboardStore {
             try await removeWebsite(model: model)
             try await helper.removeDaemon(DashboardPaths.jobLabel)
             try await helper.removeFile(DashboardPaths.directory)
-            if getpwnam(DashboardPaths.accountName) != nil { try await helper.deleteSiteAccount(DashboardPaths.accountName) }
+            // Its hidden account is kept (it can't log in and has no files now) for turning the
+            // dashboard on again; Remove MacServ from This Mac deletes it.
             written = [:]
             settings.websiteID = nil
             try save()

@@ -54,10 +54,16 @@ extension HelperService {
             guard members.contains(name) else { throw MacServError("\(name) wasn't made by MacServ.") }
             if let user = try? node.record(withRecordType: kODRecordTypeUsers, name: name, attributes: nil) {
                 try? marker.removeMemberRecord(user)
-                try user.delete()
+                do {
+                    try Self.delete(user, what: "the hidden account \(name)")
+                } catch {
+                    // Still MacServ's, so it can be deleted later.
+                    try? marker.addMemberRecord(user)
+                    throw error
+                }
             }
             if let group = try? node.record(withRecordType: kODRecordTypeGroups, name: name, attributes: nil) {
-                try group.delete()
+                try Self.delete(group, what: "the hidden group \(name)")
             }
         })
     }

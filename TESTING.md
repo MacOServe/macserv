@@ -9,6 +9,13 @@ Tick an item when it's checked (`[x]`), add the date and anything you noticed, a
 
 ## To test
 
+### Turning the dashboard off, and deleting accounts (MacServ 0.9.0 beta 6, added 2026-12-10)
+
+- [ ] **Settings › Dashboard › Turn Off** works with no error; Turn On again works and reuses the account (`dscl . -read /Groups/com.macserv.siteaccounts GroupMembership` still lists it).
+- [ ] Without Full Disk Access, removing an app with its own account says to give MacServ Full Disk Access, and the account is still in `com.macserv.siteaccounts`.
+- [ ] With Full Disk Access for MacServ, removing that app deletes the account (does the helper inherit the app's permission?).
+- [ ] Deleting a sharing-only account and a group in Users & Groups, with and without Full Disk Access.
+
 ### A stricter helper (MacServ 0.9.0 beta 6, added 2026-12-10)
 
 The helper now does its file work through open folders (helper protocol 19), so check the everyday things it does still work:

@@ -56,7 +56,7 @@ extension HelperService {
             // Take them out of every group first, so no group lists a missing account.
             let groups = try node.query(attribute: kODAttributeTypeGroupMembership, value: shortName, type: kODRecordTypeGroups)
             for group in groups { try? group.removeMemberRecord(record) }
-            try record.delete()
+            try Self.delete(record, what: "the account \(shortName)")
         })
     }
 
@@ -118,7 +118,7 @@ extension HelperService {
         reply(Self.perform {
             try DirectorySpec.validate(shortName: name)
             let node = try Self.localNode()
-            try Self.managedGroup(name, node: node).delete()
+            try Self.delete(try Self.managedGroup(name, node: node), what: "the group \(name)")
         })
     }
 
@@ -145,6 +145,17 @@ extension HelperService {
     }
 
     // MARK: -
+
+    /// Deletes a directory record. macOS only lets a process delete accounts (and their groups)
+    /// if it may administer the Mac's files, which a background helper can't be asked for; it
+    /// comes with Full Disk Access for MacServ.
+    static func delete(_ record: ODRecord, what: String) throws {
+        do {
+            try record.delete()
+        } catch let error as NSError where error.domain == "com.apple.OpenDirectory" && error.code == 4001 {
+            throw MacServError("macOS didn't let MacServ delete \(what). Give MacServ Full Disk Access in System Settings › Privacy & Security › Full Disk Access, then try again.")
+        }
+    }
 
     static func localNode() throws -> ODNode {
         try ODNode(session: ODSession.default(), type: ODNodeType(kODNodeTypeLocalNodes))

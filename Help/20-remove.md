@@ -12,6 +12,7 @@ order: 20
 
 ## Tips
 
+- To delete its hidden accounts, macOS needs MacServ to have **Full Disk Access** (System Settings › Privacy & Security › Full Disk Access; add MacServ with +). Without it, everything else is removed and MacServ lists the accounts it couldn't delete.
 - It deletes MacServ's services, databases, containers and their volumes, hidden accounts, test addresses and its settings. It keeps your website folders, folders you chose for apps, file shares, sharing-only accounts, groups and Homebrew's packages.
 - To stop using MacServ for a while instead, stop each service on its Overview (they stay stopped after a restart) and quit MacServ. Everything is kept, and starting the services again picks up where you left off.
 - Homebrew's packages stay installed in case you use them for something else. To remove them too, run `brew uninstall` with the names listed in MacServ's **Homebrew** page.
