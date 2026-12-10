@@ -4,6 +4,8 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 
 ## Unreleased
 
+## 1.0.0-beta.1 (2026-12-10)
+
 - **Web dashboard.** An optional page of tiles for your apps and websites, with the server's status: uptime, load, memory, disk, services, alerts and updates waiting. Open it from any device on your local network. Turn it on in **Settings › Dashboard**.
 - **Websites can be limited to the local network.** **Web › Sites › Options › Only this Mac and the local network** turns away visitors from the internet, even if your router passes them on.
 - **Remove MacServ from This Mac.** **Settings › Helper** can now undo everything MacServ set up (services, databases, containers, hidden accounts, test addresses and settings) before you delete the app. Your website folders, shares and Homebrew are kept. A new help topic covers removing MacServ and moving to another Mac.
