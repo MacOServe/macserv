@@ -32,6 +32,8 @@ final class Monitor {
     var containersEnabled: () -> Bool = { true }
     /// Scheduled tasks, for failure alerts (set by AppModel).
     var tasks: TaskStore?
+    /// Installed apps whose next steps aren't done yet (set by AppModel).
+    var unfinishedSetups: () -> [UnfinishedSetup] = { [] }
     /// Run every 30 seconds after the alerts are worked out (Prevent sleep's state, and the web
     /// dashboard, which follows the alerts).
     var every30Seconds: (@MainActor () async -> Void)?
@@ -175,6 +177,7 @@ final class Monitor {
 
         snapshot.failedTasks = tasks?.failures ?? [:]
         snapshot.readiness = readiness
+        snapshot.unfinishedSetups = unfinishedSetups()
         snapshot.userName = NSUserName()
         snapshot.containersToKeepRunning = containersEnabled() ? (containers?.containers.filter(\.keepRunning).count ?? 0) : 0
         let raw = AlertRules.evaluate(snapshot)

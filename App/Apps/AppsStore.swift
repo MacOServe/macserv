@@ -41,6 +41,20 @@ final class AppsStore {
 
     func save() throws { try SettingsFile.save(installed, name: Self.settingsName) }
 
+    /// Apps whose next steps haven't been marked done, with those steps (for Overview's alerts).
+    var unfinishedSetups: [UnfinishedSetup] {
+        installed.filter { $0.setupPending == true }.map { app in
+            UnfinishedSetup(name: app.name, steps: definition(of: app)?.nextSteps ?? "")
+        }
+    }
+
+    /// The next steps have been done: stop reminding.
+    func finishSetup(_ app: InstalledApp) {
+        guard let index = installed.firstIndex(where: { $0.id == app.id }) else { return }
+        installed[index].setupPending = nil
+        do { try save() } catch { lastError = error.localizedDescription }
+    }
+
     #if TEST_ADDRESSES
     /// Test addresses in /etc/hosts: those of the installed apps set to test on this Mac, plus any extra.
     func applyTestAddresses(adding extra: String? = nil, model: AppModel) async throws {

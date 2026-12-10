@@ -97,6 +97,7 @@ MacServ.app (runs as you)                     MacServHelper (root, started by la
   - certificates in use within 21 days of expiry, and Let's Encrypt certificates that haven't renewed with 20 days left;
   - less than 5 GB (or 5%) of free disk space;
   - updates for MacServ's packages;
+  - installed apps whose next steps aren't marked done (`InstalledApp.setupPending`, set at install when the profile has `next_steps`; apps installed before it are treated as done);
   - container apps set to keep running that wouldn't come back after a restart, and a Mac that stays off after a power cut (below).
 - **After a restart** (`StartupReadiness`, read every 5 minutes and when Settings › General opens, all without root): automatic login (`autoLoginUser` in `/Library/Preferences/com.apple.loginwindow.plist`), a profile that forbids it (`DisableAutoLoginClient` in `/Library/Managed Preferences`), FileVault (`fdesetup status`; macOS turns automatic login off while it's on), MacServ opening at login (`SMAppService.mainApp`) and `autorestart` from `pmset -g` (missing on laptops). launchd daemons start at boot whatever happens; container apps need their user logged in with MacServ open, because Apple's container services are per-user.
 - **Update checks:** a daily check (`brew update`, then looking at MacServ's packages) can be switched off in Settings. It only looks; upgrading is always your choice.

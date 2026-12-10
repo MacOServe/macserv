@@ -170,3 +170,19 @@ struct StartupReadinessTests {
         #expect(!AlertRules.evaluate(snapshot).contains { $0.id == "startup-power" })
     }
 }
+
+struct UnfinishedSetupTests {
+    @Test func remindsUntilDone() {
+        var snapshot = MonitorSnapshot()
+        #expect(!AlertRules.evaluate(snapshot).contains { $0.id.hasPrefix("setup-") })
+        snapshot.unfinishedSetups = [UnfinishedSetup(name: "Calendars", steps: "Finish Baïkal's installer.")]
+        let alert = AlertRules.evaluate(snapshot).first { $0.id == "setup-Calendars" }
+        #expect(alert?.title == "Finish setting up Calendars")
+        #expect(alert?.message == "Finish Baïkal's installer. Then click Done beside it in Apps.")
+    }
+
+    @Test func oldInstallsCountAsSetUp() throws {
+        let old = try JSONDecoder().decode(InstalledApp.self, from: Data(#"{"id":"6F0E0C67-55A7-4C55-9E36-1E2B6E1D5C11","appID":"kanboard","name":"Tasks","domain":"t.example.com","folder":"","database":"","databaseUser":"","url":"https://t.example.com","adminURL":"","installedVersion":"","installedAt":0}"#.utf8))
+        #expect(old.setupPending == nil)
+    }
+}

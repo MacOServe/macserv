@@ -122,6 +122,12 @@ struct ServerAlert: Identifiable, Sendable, Equatable {
     let message: String
 }
 
+/// An installed app whose next steps (such as finishing its own installer) aren't marked done.
+struct UnfinishedSetup: Equatable, Sendable {
+    var name: String
+    var steps: String
+}
+
 /// Everything the alert rules look at, gathered by the monitor.
 struct MonitorSnapshot: Sendable {
     struct Service: Sendable {
@@ -151,6 +157,8 @@ struct MonitorSnapshot: Sendable {
     var userName = ""
     /// Containers set to keep running (apps and your own).
     var containersToKeepRunning = 0
+    /// Installed apps whose next steps aren't marked done.
+    var unfinishedSetups: [UnfinishedSetup] = []
 }
 
 /// Turns a snapshot into alerts. Pure, so the rules are easy to test.
@@ -200,6 +208,12 @@ enum AlertRules {
                                           title: "Certificate expires soon",
                                           message: "\(certificate.name) expires in \(certificate.daysLeft) days. Replace it before then."))
             }
+        }
+        for app in snapshot.unfinishedSetups {
+            alerts.append(ServerAlert(
+                id: "setup-\(app.name)", severity: .info,
+                title: "Finish setting up \(app.name)",
+                message: (app.steps.isEmpty ? "" : app.steps + " ") + "Then click Done beside it in Apps."))
         }
         if let readiness = snapshot.readiness {
             if snapshot.containersToKeepRunning > 0, !readiness.containersComeBack(for: snapshot.userName) {

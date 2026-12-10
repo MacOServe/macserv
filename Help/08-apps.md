@@ -40,6 +40,7 @@ It can also set up AdGuard Home, which blocks ads for your whole network.
 - Forgejo shows its administrator's one-time password when it finishes. Note it down: you choose your own when you first log in.
 #endif
 - Some apps can use folders you already have, such as a library of books or audiobooks: click **Choose…** next to the folder in the installer. MacServ never deletes a folder you chose, even when you remove the app.
+- If an app has **next steps**, such as finishing its own set-up page, do them straight away: until then, anyone who can reach its website may be able to do them first. They stay beside the app in **Apps**, and in Overview, until you click **Done**.
 - Removing an app keeps container data volumes (and any PostgreSQL database it had), so installing it again brings its data back.
 #if COMMUNITY_APPS
 - Click **Check for New Apps** to get app profiles other people have written, from the MacServ apps repository. They're marked **Community**. MacServ also checks by itself once a day. Fixes to the apps MacServ comes with arrive the same way, marked **Updated**.

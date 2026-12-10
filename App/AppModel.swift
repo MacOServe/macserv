@@ -103,6 +103,7 @@ final class AppModel {
         monitor.managedFormulae = { [weak self] in self?.managedFormulae ?? [] }
         monitor.containers = containers
         monitor.tasks = tasks
+        monitor.unfinishedSetups = { [weak self] in self?.apps.unfinishedSetups ?? [] }
         monitor.activeServices = { [weak self] in self?.activeServices ?? [] }
         monitor.containersEnabled = { [weak self] in self?.components.isEnabled(.containers) ?? true }
         monitor.every30Seconds = { [weak self] in

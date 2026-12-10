@@ -109,6 +109,7 @@ extension AppsStore {
                 undo.append { _ = try? await self.removeWebsite(websiteID, model: model) }
             }
 
+            if !definition.nextSteps.isEmpty { app.setupPending = true }
             installed.append(app)
             do { try save() } catch { installed.removeAll { $0.id == app.id }; throw error }
             activity.add("Apps", "Installed \(definition.name) at \(siteURL).")

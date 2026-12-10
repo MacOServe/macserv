@@ -147,6 +147,9 @@ struct InstalledApp: Codable, Equatable, Sendable, Identifiable {
     var installedAt = Date()
     /// Its address is a test address in /etc/hosts, so it only works on this Mac.
     var testOnThisMac: Bool?
+    /// It has next steps (such as finishing its own installer) not yet marked done. Missing for
+    /// apps installed before MacServ kept track, which count as set up.
+    var setupPending: Bool?
     /// Container apps: the container MacServ made for it.
     var containerID: UUID?
     /// Service apps: launchd jobs (daemons) MacServ installed for it.

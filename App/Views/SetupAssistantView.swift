@@ -94,6 +94,17 @@ struct SetupAssistantView: View {
                 }
             }
 
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "4.circle").font(.title2).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Keep it running").font(.headline)
+                    Text("A server should stay awake and come back by itself after a restart or a power cut. Settings › General › After a Restart shows what's set up; This Mac › Power stops it sleeping. Overview reminds you of anything left to do, including the next steps for apps you install.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    SettingsLink { Text("Open Settings…") }
+                }
+            }
+
             HStack {
                 if !model.isSetUp {
                     Text("You can come back to this from the Overview.")

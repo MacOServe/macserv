@@ -11,6 +11,14 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Next steps stay in view (branch 1.1, added 2026-12-10)
+
+- [ ] Install an app with next steps (Baïkal or Kanboard): the install sheet shows them in a Next steps box.
+- [ ] After closing it, Apps shows "Next steps:" under the app with a Done button, and within a few seconds Overview has "Finish setting up …".
+- [ ] Clicking Done removes both, and they stay gone after quitting and reopening MacServ.
+- [ ] Apps installed before this version show no next steps.
+- [ ] The first-run assistant (on a fresh Mac, or from Overview) has a 4th step, Keep it running, whose Open Settings… opens Settings.
+
 ### Baïkal (macserv-apps, added 2026-12-10)
 
 - [ ] Check for New Apps lists Baïkal; installing it at an address with HTTPS finishes, and the site opens Baïkal's installer.

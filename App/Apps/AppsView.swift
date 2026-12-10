@@ -116,6 +116,20 @@ struct AppsView: View {
                 }
                 Text("\(definition?.name ?? app.appID)\(app.installedVersion.isEmpty ? "" : " \(app.installedVersion)") · \(app.url)\(app.testOnThisMac == true ? " · test address, this Mac only" : "")")
                     .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                if app.setupPending == true, let steps = definition?.nextSteps, !steps.isEmpty {
+                    HStack(alignment: .firstTextBaseline) {
+                        Label {
+                            Text("**Next steps:** \(steps)").fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                        } icon: {
+                            Image(systemName: "list.bullet.clipboard").foregroundStyle(.orange)
+                        }
+                        .font(.callout)
+                        Button("Done") { store.finishSetup(app) }
+                            .controlSize(.small)
+                            .help("You've done these: stop showing them, and the alert in Overview")
+                    }
+                    .padding(.top, 4)
+                }
             }
             Spacer()
             if busy || store.isWorking { ProgressView().controlSize(.small) }
@@ -553,10 +567,21 @@ private struct AppInstaller: View {
                 }
             }
             if finished, let app = store.installed.last {
-                Text("\(definition.name) is ready at \(app.url). \(definition.nextSteps)")
-                    .foregroundStyle(.secondary)
+                Text("\(definition.name) is ready at \(app.url).")
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
+                if !definition.nextSteps.isEmpty {
+                    GroupBox {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(definition.nextSteps).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                            Text("Apps keeps showing these, with an alert in Overview, until you click Done beside the app.")
+                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    } label: {
+                        Label("Next steps", systemImage: "list.bullet.clipboard")
+                    }
+                }
                 if let secret = store.oneTimeSecret {
                     GroupBox {
                         Text(secret).font(.body.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
