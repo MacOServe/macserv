@@ -1,5 +1,6 @@
 schema: 1
 id: vaultwarden
+version: 1
 name: Vaultwarden
 summary: "A password manager server that works with the Bitwarden apps and browser extensions."
 symbol: key.horizontal

@@ -3,6 +3,7 @@
 # proxies (requests reach it from the container network's gateway).
 schema: 1
 id: nextcloud
+version: 1
 name: Nextcloud
 summary: "Your own cloud: files, calendars and contacts, with apps for every device."
 symbol: cloud

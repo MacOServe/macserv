@@ -19,7 +19,7 @@ private func runTool(_ executable: String, _ arguments: [String], environment: [
 
 struct AppRecipesTests {
     @Test(.everyApp) func catalogAndRequests() throws {
-        for id in ["wordpress", "nextcloud", "vaultwarden", "uptimekuma", "forgejo", "jellyfin", "paperless", "docmost", "openproject", "onlyoffice"] {
+        for id in ["wordpress", "nextcloud", "vaultwarden", "forgejo", "jellyfin", "paperless", "docmost", "immich"] {
             #expect(AppDefinition.named(id)?.isAvailable == true, "\(id)")
         }
         let forgejo = try #require(AppDefinition.named("forgejo"))
@@ -85,11 +85,6 @@ struct AppRecipesTests {
         #expect(container.mounts.first?.volumeName == "vaultwarden2-data" && container.mounts.first?.containerPath == "/data")
         #expect(container.environment.map(\.name) == ["DOMAIN"] && container.environment.first?.value == "https://vault.test")
         try container.validate(otherContainers: [existing])
-
-        let kuma = AppRecipes.container(appID: "uptimekuma", recipe: try #require(AppRecipes.containers["uptimekuma"]), siteURL: "https://s.test", request: AppRequest(),
-                                        others: [], excludingPorts: [])
-        try kuma.validate(otherContainers: [])
-        #expect(kuma.environment.isEmpty && kuma.ports.first?.containerPort == 3001)
     }
 
     @Test(.everyApp) func nextcloudContainer() throws {
@@ -138,16 +133,6 @@ struct AppRecipesTests {
         let d = Dictionary(uniqueKeysWithValues: docmost.environment.map { ($0.name, $0.value) })
         #expect(d["DATABASE_URL"] == "postgresql://app_paperless:pw123@192.168.64.1:5432/app_paperless")
         #expect(d["REDIS_URL"] == "redis://:vpw@192.168.64.1:6379/3" && d["APP_SECRET"] == "s" && d["APP_URL"] == "https://docs.test")
-
-        let openproject = AppRecipes.container(appID: "openproject", recipe: try #require(AppRecipes.containers["openproject"]), siteURL: "http://projects.test",
-                                               request: request, others: [], excludingPorts: [], services: services)
-        try openproject.validate(otherContainers: [])
-        let o = Dictionary(uniqueKeysWithValues: openproject.environment.map { ($0.name, $0.value) })
-        #expect(o["OPENPROJECT_HTTPS"] == "false" && o["OPENPROJECT_HOST__NAME"] == "paper.test" && o["OPENPROJECT_SEED_ADMIN_USER_PASSWORD"] == "a-long-password")
-        #expect(openproject.memoryMB == 4096 && openproject.cpus == 4)
-
-        let office = try #require(AppRecipes.containers["onlyoffice"])
-        #expect(office.shownSecret == "jwt" && office.secrets.contains("jwt") && office.needs.isEmpty)
     }
 
     @Test func databasesAreNamedAfterContainers() {

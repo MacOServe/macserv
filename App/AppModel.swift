@@ -164,6 +164,8 @@ final class AppModel {
         await keepAwake.refresh()
         monitor.start()
         appUpdates.start()
+        // New and updated app profiles from the repository (and any an installed app needs).
+        Task { await ProfileCatalog.shared.refreshIfDue(installedAppIDs: apps.installed.map(\.appID)) }
         if components.isEnabled(.containers) { Task { await containers.keepContainersRunning() } }
         Task { await fileSharing.refresh() }
         await runStartupTasks()

@@ -2,6 +2,7 @@
 # queue in Valkey, both on this Mac. Files dropped in the consume volume are added.
 schema: 1
 id: paperless
+version: 1
 name: Paperless-ngx
 summary: "Scan, index and search your paper documents. Uses PostgreSQL and Valkey on this Mac."
 symbol: doc.text.magnifyingglass

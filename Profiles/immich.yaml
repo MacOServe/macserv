@@ -4,6 +4,7 @@
 # switched off. It sets up its database on the first start; MacServ then makes the administrator.
 schema: 1
 id: immich
+version: 1
 name: Immich
 summary: "Back up and browse your photos and videos, with apps for phones. Uses PostgreSQL and Valkey on this Mac."
 symbol: photo.on.rectangle.angled

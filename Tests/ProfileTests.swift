@@ -22,7 +22,7 @@ struct ProfileTests {
         let catalog = ProfileCatalog()
         #expect(catalog.problems.filter { !$0.contains("community") }.isEmpty, "\(catalog.problems)")
         let included = Set(catalog.all.filter { $0.source == .included }.map(\.profile.id))
-        for id in ["nextcloud", "vaultwarden", "uptimekuma", "paperless", "docmost", "openproject", "onlyoffice", "immich"] where Edition.allows(id) {
+        for id in ["nextcloud", "vaultwarden", "paperless", "docmost", "immich"] where Edition.allows(id) {
             #expect(included.contains(id), "\(id)")
         }
         for entry in catalog.all { #expect(throws: Never.self, "\(entry.profile.id)") { try entry.profile.validate() } }
@@ -140,5 +140,51 @@ struct ProfileTests {
         #expect(ComposeImporter.memory(of: ["deploy": ["resources": ["limits": ["memory": "64M"]]]]) == 256)
         #expect(throws: (any Error).self) { try ComposeImporter.draft(fromCompose: "services:\n  db:\n    image: postgres\n") }
         #expect(throws: (any Error).self) { try ComposeImporter.draft(fromCompose: "name: nothing\n") }
+    }
+}
+
+/// Which copy of a profile MacServ uses: yours, then the higher version of MacServ's and the
+/// repository's (MacServ's on a tie).
+struct ProfileChoiceTests {
+    private func entry(_ id: String, version: Int?, source: AppDefinition.Source, afterStart: String? = nil) throws -> ProfileCatalog.Entry {
+        var text = "schema: 1\nid: \(id)\n"
+        if let version { text += "version: \(version)\n" }
+        text += "name: \(id)\nsummary: An app.\ncontainer:\n  image: docker.io/example/\(id):1\n  port: 80\n"
+        if let afterStart { text += "  after_start: \(afterStart)\n" }
+        return .init(profile: try AppProfile.decode(text), source: source, file: "/x/\(id).yaml")
+    }
+
+    @Test func newerRepositoryVersionWins() throws {
+        let (found, refused) = ProfileCatalog.choose(
+            included: [try entry("docmost", version: 1, source: .included), try entry("nextcloud", version: 3, source: .included),
+                       try entry("vaultwarden", version: nil, source: .included)],
+            community: [try entry("docmost", version: 2, source: .community), try entry("nextcloud", version: 3, source: .community),
+                        try entry("vaultwarden", version: 1, source: .community), try entry("bentopdf", version: 1, source: .community)],
+            mine: [])
+        #expect(refused.isEmpty)
+        #expect(found["docmost"]?.source == .updated && found["docmost"]?.profile.version == 2)
+        #expect(found["nextcloud"]?.source == .included)      // a tie: MacServ's own
+        #expect(found["vaultwarden"]?.source == .included)    // no version counts as 1
+        #expect(found["bentopdf"]?.source == .community)
+    }
+
+    @Test func yoursAlwaysWins() throws {
+        let (found, _) = ProfileCatalog.choose(included: [try entry("docmost", version: 1, source: .included)],
+                                               community: [try entry("docmost", version: 9, source: .community)],
+                                               mine: [try entry("docmost", version: nil, source: .mine)])
+        #expect(found["docmost"]?.source == .mine)
+    }
+
+    @Test func repositoryCantAddBuiltInSteps() throws {
+        let (found, refused) = ProfileCatalog.choose(
+            included: [try entry("immich", version: 1, source: .included, afterStart: "immich"), try entry("docmost", version: 1, source: .included)],
+            community: [try entry("immich", version: 2, source: .community, afterStart: "immich"),
+                        try entry("docmost", version: 2, source: .community, afterStart: "immich"),
+                        try entry("newapp", version: 1, source: .community, afterStart: "immich")],
+            mine: [])
+        #expect(found["immich"]?.source == .updated)          // same step as MacServ's own: fine
+        #expect(found["docmost"]?.source == .included)        // adds a step: refused
+        #expect(found["newapp"] == nil)
+        #expect(refused.count == 2)
     }
 }

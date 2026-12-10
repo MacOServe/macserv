@@ -47,6 +47,8 @@ struct AppDefinition: Identifiable, Sendable {
         case included
         /// A profile from the profiles repository.
         case community
+        /// A newer version, from the profiles repository, of a profile MacServ comes with.
+        case updated
         /// A profile you added (imported or written).
         case mine
     }

@@ -9,6 +9,15 @@ Tick an item when it's checked (`[x]`), add the date and anything you noticed, a
 
 ## To test
 
+### Profile versions, and apps moved to the repository (MacServ 0.9.0 beta 6, added 2026-12-10)
+
+- [ ] Uptime Kuma, OpenProject and ONLYOFFICE Docs appear in **Apps**, marked **Community**, after launch (MacServ fetches the repository's profiles by itself when they're over a day old).
+- [ ] An app installed from one of those three before this version keeps its status light and controls (MacServ fetches the repository at launch when an installed app's profile is missing).
+- [ ] Offline, on a Mac that has never fetched the repository: the five shipped container apps (Nextcloud, Vaultwarden, Paperless-ngx, Docmost, Immich) are still offered.
+- [ ] Raise a shipped app's `version` in the repository (say Docmost to 2): after **Check for New Apps** it's marked **Updated** and installs from the repository's copy; with equal versions it isn't.
+- [ ] Profiles downloaded by an earlier version (in `~/Library/Caches/MacServ/CommunityProfiles`) move to `~/Library/Application Support/MacServ/CommunityProfiles`.
+- [ ] Your own profiles (**Yours**) still win over both. (Delete your test copies of published apps from `~/Library/Application Support/MacServ/Profiles` to see the **Community** ones.)
+
 ### Folders you choose, and values from an app's log (MacServ 0.9.0 beta 6, added 2026-12-10)
 
 Test with a build from Xcode until beta 6 is released.

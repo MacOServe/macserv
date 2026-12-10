@@ -23,6 +23,9 @@ struct AppProfile: Codable, Equatable, Sendable {
 
     var schema: Int
     var id: String
+    /// Goes up with each change. When MacServ comes with a profile and the profiles repository
+    /// has the same app with a higher version, the repository's is used (see ProfileCatalog).
+    var version: Int?
     var name: String
     var summary: String
     /// An SF Symbol name.
@@ -98,7 +101,7 @@ struct AppProfile: Codable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case schema, id, name, summary, symbol, fields, container
+        case schema, id, version, name, summary, symbol, fields, container
         case addressPrompt = "address_prompt", needsHTTPS = "needs_https", nextSteps = "next_steps", healthPath = "health_path"
     }
 
@@ -131,6 +134,7 @@ struct AppProfile: Codable, Equatable, Sendable {
             throw MacServError("“\(id)” isn't a valid app id: use 2–31 lower-case letters, numbers and dashes, starting with a letter.")
         }
         guard !Self.builtInIDs.contains(id) else { throw fail("that id belongs to an app built into MacServ.") }
+        if let version, !(1...1_000_000).contains(version) { throw fail("version must be a whole number from 1 up.") }
         guard (1...60).contains(name.count), (1...300).contains(summary.count), !(name + summary).contains(where: \.isNewline) else {
             throw fail("give it a name (up to 60 characters) and a one-line summary (up to 300).")
         }

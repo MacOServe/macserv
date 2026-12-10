@@ -170,7 +170,8 @@ struct AppsView: View {
                     Text(badge).font(.caption2.bold())
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(.quaternary, in: Capsule())
-                        .help(app.source == .community ? "From the MacServ apps repository, written by its contributors" : "Your own app profile")
+                        .help(app.source == .community ? "From the MacServ apps repository, written by its contributors"
+                              : app.source == .updated ? "A newer version of this app's profile, from the MacServ apps repository" : "Your own app profile")
                 }
             }
         }
@@ -183,6 +184,7 @@ struct AppsView: View {
     private func sourceBadge(_ source: AppDefinition.Source) -> String? {
         switch source {
         case .community: "Community"
+        case .updated: "Updated"
         case .mine: "Yours"
         case .builtIn, .included: nil
         }

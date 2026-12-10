@@ -1,6 +1,7 @@
 # Docmost: wiki and documents. PostgreSQL and Valkey on this Mac; uploads in its volume.
 schema: 1
 id: docmost
+version: 1
 name: Docmost
 summary: "A wiki and shared documents, edited together in real time. Uses PostgreSQL and Valkey on this Mac."
 symbol: doc.on.doc

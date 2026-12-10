@@ -8,7 +8,7 @@ image: apps.png
 MacServ sets up web apps, each with its own website. **Apps** lists the ones this copy of MacServ offers.
 
 #if ALL_APPS
-It comes with MediaWiki (a wiki), Nextcloud (files and calendars), Vaultwarden (passwords), Uptime Kuma (is my site up?), Paperless-ngx (scanned documents), Docmost (wiki), Immich (photos), OpenProject (projects), ONLYOFFICE Docs (office editing for Nextcloud), Forgejo (Git hosting), SFTPGo (file transfer) and Jellyfin (media streaming).
+It comes with MediaWiki (a wiki), Nextcloud (files and calendars), Vaultwarden (passwords), Paperless-ngx (scanned documents), Docmost (wiki), Immich (photos), Forgejo (Git hosting), SFTPGo (file transfer) and Jellyfin (media streaming). Many more, such as Uptime Kuma, OpenProject and ONLYOFFICE Docs, come from **Check for New Apps**.
 #if DNS_SERVER
 It can also set up AdGuard Home, which blocks ads for your whole network.
 #endif
@@ -42,7 +42,7 @@ It can also set up AdGuard Home, which blocks ads for your whole network.
 - Some apps can use folders you already have, such as a library of books or audiobooks: click **Choose…** next to the folder in the installer. MacServ never deletes a folder you chose, even when you remove the app.
 - Removing an app keeps container data volumes (and any PostgreSQL database it had), so installing it again brings its data back.
 #if COMMUNITY_APPS
-- Click **Check for New Apps** to get app profiles other people have written, from the MacServ apps repository. They're marked **Community**.
+- Click **Check for New Apps** to get app profiles other people have written, from the MacServ apps repository. They're marked **Community**. MacServ also checks by itself once a day. Fixes to the apps MacServ comes with arrive the same way, marked **Updated**.
 #endif
 #if ALL_APPS
 - To run another app, click **Import docker-compose.yml…** and choose the app's compose file. MacServ makes an app profile from it for you to check and save; it's marked **Yours**. Profiles are described in the MacServ apps repository.
