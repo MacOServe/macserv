@@ -4,6 +4,7 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 
 ## 1.1 (in progress)
 
+- **New community app: Baïkal**, for calendars and contacts (CalDAV and CardDAV), with a web page to manage accounts. It comes from **Check for New Apps**, so it works in earlier versions too.
 - **After a Restart.** **Settings › General** now shows whether the server comes back by itself: automatic login, FileVault, MacServ opening at login, and starting up after a power cut, with buttons to the right System Settings. An alert says when container apps set to keep running wouldn't start again after a restart, and when the Mac would stay off after a power cut.
 
 ## Unreleased

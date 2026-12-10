@@ -3,7 +3,7 @@
 A Mac-native admin app that brings back much of macOS Server — web hosting, databases, file sharing and directory services — built on Homebrew-installed open-source servers.
 
 - **Website and help:** [macoserve.github.io](https://macoserve.github.io/)
-- **Apps:** built in, WordPress, MediaWiki, Nextcloud, Vaultwarden, Paperless-ngx, Docmost, Immich, Forgejo, SFTPGo, AdGuard Home and Jellyfin; from the community [app profiles](https://github.com/MacOServe/macserv-apps#apps) (which anyone can add to), Audiobookshelf, BentoPDF, An Otter Wiki, Beszel, Calibre-Web, Euro-Office Docs, FreshRSS, Kanboard, ONLYOFFICE Docs, OpenProject, qBittorrent, Termix and Uptime Kuma
+- **Apps:** built in, WordPress, MediaWiki, Nextcloud, Vaultwarden, Paperless-ngx, Docmost, Immich, Forgejo, SFTPGo, AdGuard Home and Jellyfin; from the community [app profiles](https://github.com/MacOServe/macserv-apps#apps) (which anyone can add to), Audiobookshelf, Baïkal, BentoPDF, An Otter Wiki, Beszel, Calibre-Web, Euro-Office Docs, FreshRSS, Kanboard, ONLYOFFICE Docs, OpenProject, qBittorrent, Termix and Uptime Kuma
 - **Web dashboard:** optional tiles for your apps and websites, with the server's status, for any device on your local network
 - **Download:** [Releases](https://github.com/MacOServe/macserv/releases) (public beta), or install with [Homebrew](#with-homebrew)
 

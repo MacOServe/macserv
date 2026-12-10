@@ -11,6 +11,14 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Baïkal (macserv-apps, added 2026-12-10)
+
+- [ ] Check for New Apps lists Baïkal; installing it at an address with HTTPS finishes, and the site opens Baïkal's installer.
+- [ ] Finish the installer (time zone, admin password, SQLite): the site then says "Baïkal is running alright." and the admin page logs in.
+- [ ] Add a user, then add the account on an iPhone or Mac (Settings › Calendar › Accounts › Other › CalDAV, using just the site's address): calendars sync both ways. Same for contacts (CardDAV).
+- [ ] DAVx⁵ on Android or Thunderbird finds the calendars from the site's address alone (`/.well-known/caldav`).
+- [ ] Remove the app and install it again at the same address: the users and calendars are still there.
+
 ### After a Restart (branch 1.1, added 2026-12-10)
 
 - [ ] Settings › General › After a Restart lists automatic login, FileVault, opening at login and (on a desktop Mac) restart after a power cut, each matching System Settings.
