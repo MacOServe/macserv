@@ -16,6 +16,16 @@ struct SafeFilesTests {
         return path
     }
 
+    @discardableResult
+    private func run(_ executable: String, _ arguments: [String]) throws -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationStatus
+    }
+
     private func acl(_ path: String) -> String {
         guard let acl = acl_get_link_np(path, ACL_TYPE_EXTENDED), let text = acl_to_text(acl, nil) else { return "" }
         defer { acl_free(UnsafeMutableRawPointer(acl)); acl_free(text) }
@@ -84,6 +94,36 @@ struct SafeFilesTests {
     @Test func namesThatLookLikeOptionsAreRefused() {
         #expect(throws: MacServError.self) { try ShareSpec.validate(name: "-r") }
         #expect(throws: MacServError.self) { try PrinterNames.validate("-E") }
+    }
+
+    @Test func accessEntriesThatLetOthersWriteCount() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        func check() throws -> Bool {
+            let fd = try SafeFiles.openDirectory(root)
+            defer { close(fd) }
+            return SafeFiles.aclLetsOthersWrite(fd)
+        }
+        #expect(try !check())
+        _ = try run("/bin/chmod", ["+a", "group:everyone deny delete", root])
+        #expect(try !check())   // a deny entry gives nothing
+        _ = try run("/bin/chmod", ["+a", "user:_www allow add_file", root])
+        #expect(try check())
+    }
+
+    /// Entries go where chmod +a puts them: the folder's own before inherited ones.
+    @Test func accessEntriesKeepTheirOrder() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let tree = root + "/share"
+        try FileManager.default.createDirectory(atPath: tree + "/sub", withIntermediateDirectories: true)
+        _ = try run("/bin/chmod", ["+a", "group:everyone deny delete", tree])
+        _ = try run("/bin/chmod", ["+ai", "group:everyone deny delete", tree])   // an inherited one too
+        try AccessTree.apply(adding: [try AccessEntry(SiteAccounts.webServerReadEntry)], removing: [], to: tree)
+        let lines = acl(tree).split(separator: "\n").map(String.init)
+        let mine = try #require(lines.firstIndex { $0.contains("_www") && $0.contains("allow") })
+        let inherited = try #require(lines.firstIndex { $0.contains("inherited") })
+        #expect(mine < inherited, "\(lines)")
     }
 
     @Test func accessEntriesParse() throws {

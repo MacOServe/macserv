@@ -28,8 +28,6 @@ struct DaemonSpec: Codable, Sendable, Equatable {
         MSConstants.appsRootDirectory + "/",
     ]
 
-    /// Groups that would give a job more than its account has.
-    static let privilegedGroups: Set<String> = ["wheel", "admin", "staff", "operator", "daemon", "kmem", "sys", "tty", "certusers"]
     /// Variables that make a program, or an interpreter it starts, load other code.
     static let blockedEnvironmentPrefixes = ["DYLD_", "LD_", "PYTHON", "PERL", "RUBY", "NODE_", "MallocStack"]
     static let blockedEnvironment: Set<String> = ["BASH_ENV", "ENV", "ZDOTDIR", "SHELLOPTS", "PS4", "GCONV_PATH", "IFS", "CDPATH"]
@@ -68,7 +66,8 @@ struct DaemonSpec: Codable, Sendable, Equatable {
                 throw MacServError("“\(name)” isn't a valid user or group name.")
             }
         }
-        if let groupName, Self.privilegedGroups.contains(groupName) {
+        // Only a service's own group: anything else could give a job more than its account has.
+        if let groupName, !(groupName == userName || PathPolicy.isServiceAccount(groupName)) {
             throw MacServError("A MacServ job can't run with the group “\(groupName)”.")
         }
         for (key, value) in calendarInterval ?? [:] {

@@ -64,7 +64,7 @@ enum SafeFiles {
         let parent = try openDirectory((path as NSString).deletingLastPathComponent, create: create)
         var info = stat()
         guard fstat(parent, &info) == 0 else { let e = error("look at the folder of \(path)"); close(parent); throw e }
-        guard info.st_uid == 0, info.st_mode & 0o022 == 0 else {
+        guard info.st_uid == 0, info.st_mode & 0o022 == 0, !aclLetsOthersWrite(parent) else {
             close(parent)
             throw MacServError("“\((path as NSString).deletingLastPathComponent)” can be changed by an account other than root, so the helper won't work in it.")
         }
@@ -133,6 +133,29 @@ enum SafeFiles {
             if name != "." && name != ".." { names.append(name) }
         }
         return names
+    }
+
+    /// True if the folder's access entries let anyone add, remove or rename things in it, or
+    /// change its owner or permissions (mode bits aside, which are checked separately).
+    static func aclLetsOthersWrite(_ fd: Int32) -> Bool {
+        guard let acl = acl_get_fd_np(fd, ACL_TYPE_EXTENDED) else { return false }
+        defer { acl_free(UnsafeMutableRawPointer(acl)) }
+        return aclLetsOthersWrite(acl)
+    }
+
+    static func aclLetsOthersWrite(_ acl: acl_t) -> Bool {
+        let writing = [ACL_ADD_FILE, ACL_ADD_SUBDIRECTORY, ACL_DELETE_CHILD, ACL_WRITE_SECURITY, ACL_CHANGE_OWNER, ACL_WRITE_DATA]
+        var entry: acl_entry_t?
+        var which = ACL_FIRST_ENTRY.rawValue
+        while acl_get_entry(acl, which, &entry) == 0, let current = entry {
+            which = ACL_NEXT_ENTRY.rawValue
+            var tag = ACL_UNDEFINED_TAG
+            guard acl_get_tag_type(current, &tag) == 0, tag == ACL_EXTENDED_ALLOW else { continue }
+            var permissions: acl_permset_t?
+            acl_get_permset(current, &permissions)
+            if writing.contains(where: { acl_get_perm_np(permissions, $0) == 1 }) { return true }
+        }
+        return false
     }
 
     static func error(_ what: String) -> MacServError {
@@ -218,8 +241,16 @@ enum AccessTree {
 
     private static func walk(_ directory: Int32, device: dev_t, adding: [(AccessEntry, uuid_t)], removing: [(AccessEntry, uuid_t)]) throws {
         for name in try SafeFiles.entries(of: directory) {
+            // A file kept only in the cloud (iCloud Drive, OneDrive) would be downloaded by
+            // opening it, so it's left; it gets the entries when it's next saved here.
+            var before = stat()
+            if fstatat(directory, name, &before, AT_SYMLINK_NOFOLLOW) == 0, before.st_flags & UInt32(SF_DATALESS) != 0 { continue }
             let fd = openat(directory, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-            guard fd >= 0 else { continue }   // a link, or something that can't be opened
+            guard fd >= 0 else {
+                // Out of descriptors would quietly leave the rest unchanged: say so instead.
+                if errno == EMFILE || errno == ENFILE { throw SafeFiles.error("open everything in the folder (it's very deep)") }
+                continue   // a link, or something that can't be opened
+            }
             defer { close(fd) }
             var info = stat()
             guard fstat(fd, &info) == 0, info.st_dev == device else { continue }
@@ -250,7 +281,10 @@ enum AccessTree {
         }
         for (entry, var id) in adding {
             var new: acl_entry_t?
-            guard acl_create_entry(&acl, &new) == 0, let new else { throw SafeFiles.error("make an access entry") }
+            // In the order chmod +a keeps: a folder's own entries before inherited ones (so
+            // they're checked first); an inherited one at the end, after other inherited ones.
+            let position = inherited ? Int32(ACL_LAST_ENTRY.rawValue) : firstInheritedIndex(acl)
+            guard acl_create_entry_np(&acl, &new, position) == 0, let new else { throw SafeFiles.error("make an access entry") }
             acl_set_tag_type(new, ACL_EXTENDED_ALLOW)
             _ = withUnsafeMutableBytes(of: &id) { acl_set_qualifier(new, $0.baseAddress) }
             var permissions: acl_permset_t?
@@ -267,6 +301,21 @@ enum AccessTree {
             changed = true
         }
         if changed, acl_set_fd_np(fd, acl, ACL_TYPE_EXTENDED) != 0 { throw SafeFiles.error("set access entries") }
+    }
+
+    /// Where the first inherited entry is (so a folder's own entry goes just before it), or the end.
+    private static func firstInheritedIndex(_ acl: acl_t?) -> Int32 {
+        var entry: acl_entry_t?
+        var which = ACL_FIRST_ENTRY.rawValue
+        var index: Int32 = 0
+        while acl_get_entry(acl, which, &entry) == 0, let current = entry {
+            which = ACL_NEXT_ENTRY.rawValue
+            var flags: acl_flagset_t?
+            acl_get_flagset_np(UnsafeMutableRawPointer(current), &flags)
+            if acl_get_flag_np(flags, ACL_ENTRY_INHERITED) == 1 { return index }
+            index += 1
+        }
+        return Int32(ACL_LAST_ENTRY.rawValue)
     }
 
     /// An allow entry for the same user or group with exactly the same permissions.

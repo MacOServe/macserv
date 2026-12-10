@@ -88,18 +88,14 @@ extension HelperService {
             let members = (try? Self.siteAccountsGroup(node).values(forAttribute: kODAttributeTypeGroupMembership)) as? [String] ?? []
             guard members.contains(account), let accountEntry = getpwnam(account) else { throw MacServError("\(account) isn't a MacServ website account.") }
             let accountID = accountEntry.pointee.pw_uid, accountGroup = accountEntry.pointee.pw_gid
-            var current = ""
-            for component in path.split(separator: "/") {
-                current += "/\(component)"
-                if (try? FileManager.default.destinationOfSymbolicLink(atPath: current)) != nil {
-                    throw MacServError("“\(path)” goes through a symbolic link; use the real folder.")
-                }
-            }
-            let fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-            guard fd >= 0 else { throw MacServError("“\(path)” isn't a folder.") }
+            // Opened one folder at a time without following links, so nothing can be swapped
+            // in on the way; the folder above it is opened the same way, for its disk.
+            let fd = try SafeFiles.openDirectory(path)
             defer { close(fd) }
+            let above = try SafeFiles.openDirectory((path as NSString).deletingLastPathComponent)
+            defer { close(above) }
             var info = stat(), parent = stat()
-            guard fstat(fd, &info) == 0, stat((path as NSString).deletingLastPathComponent, &parent) == 0 else {
+            guard fstat(fd, &info) == 0, fstat(above, &parent) == 0 else {
                 throw MacServError("Couldn't look at “\(path)”.")
             }
             guard info.st_dev == parent.st_dev else { throw MacServError("“\(path)” is a whole disk; choose a folder on it.") }

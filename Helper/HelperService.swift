@@ -222,8 +222,11 @@ final class HelperService: NSObject, MacServHelperProtocol {
         var path = program
         while path != "/" {
             var info = stat()
+            let acl = acl_get_link_np(path, ACL_TYPE_EXTENDED)
+            defer { if let acl { acl_free(UnsafeMutableRawPointer(acl)) } }
             guard lstat(path, &info) == 0, info.st_uid == 0, info.st_mode & 0o022 == 0,
-                  info.st_mode & S_IFMT == (path == program ? S_IFREG : S_IFDIR) else {
+                  info.st_mode & S_IFMT == (path == program ? S_IFREG : S_IFDIR),
+                  !(acl.map(SafeFiles.aclLetsOthersWrite) ?? false) else {
                 throw MacServError("“\(path)” must belong to root and only be writable by root.")
             }
             path = (path as NSString).deletingLastPathComponent

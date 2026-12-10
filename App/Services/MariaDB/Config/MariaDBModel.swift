@@ -280,7 +280,12 @@ enum MariaDBBackupScript {
             dump() { \(run)"$BIN/mariadb-dump" --defaults-file="$CNF" \(client) "$@"; }
 
             # Dumps one database (with its routines, events and triggers) to $2/<name>.sql.gz.
+            # The names come from MariaDB, which runs as another account, and root writes the
+            # file: only names MacServ itself would make, so a name can't lead out of $2.
             dump_database() {
+                case "$1" in
+                    ""|*[!A-Za-z0-9_]*) echo "Not a database name MacServ uses: $1"; return 1 ;;
+                esac
                 dump --single-transaction --routines --events --triggers --databases "$1" > "$2/$1.sql" || return 1
                 /usr/bin/gzip -f "$2/$1.sql"
             }
@@ -300,7 +305,10 @@ enum MariaDBBackupScript {
                 dbs=$(echo "$all" | /usr/bin/grep -Ev '^(information_schema|performance_schema|sys|mysql)$')
                 # One name per line (names can contain spaces).
                 while IFS= read -r db; do
-                    [ -n "$db" ] || continue
+                    case "$db" in
+                        "") continue ;;
+                        *[!A-Za-z0-9_]*) echo "Skipped $db: not a database name MacServ uses."; continue ;;
+                    esac
                     dump_database "$db" "$work" || { echo "Couldn't back up $db."; /bin/rm -rf "$work"; return 1; }
                     echo "Backed up $db."
                 done <<NAMES

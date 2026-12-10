@@ -145,6 +145,9 @@ struct PostgreSQLTests {
         #expect(PostgreSQLSQL.rows(try sql(PostgreSQLSQL.listRoles).stdout).map(\.first) == ["shop"])
         #expect(PostgreSQLSQL.rows(try sql(PostgreSQLSQL.status).stdout).first?.last?.hasPrefix("PostgreSQL 18") == true)
 
+        // A name MacServ never makes is skipped: root writes files named after these.
+        #expect(try sql(#"CREATE DATABASE "../escape";"#).code == 0)
+
         // Backup, then a restore over a changed database (which saves it first)…
         let script = root + "/backup.sh"
         try Data(PostgreSQLBackupScript.render(settings, homebrewPrefix: prefix, adminName: me, runAs: nil, run: root, backups: root + "/backups").utf8)
@@ -152,6 +155,8 @@ struct PostgreSQLTests {
         try FileManager.default.createDirectory(atPath: root + "/backups", withIntermediateDirectories: true)
         let backup = try runTool("/bin/sh", [script, "backup"])
         #expect(backup.code == 0 && backup.output.contains("MACSERV-RESULT ok"), "\(backup.output)")
+        #expect(backup.output.contains("Skipped ../escape"), "\(backup.output)")
+        #expect(!FileManager.default.fileExists(atPath: root + "/escape.dump"))
         let folder = try #require(try FileManager.default.contentsOfDirectory(atPath: root + "/backups").first)
         let dump = "\(root)/backups/\(folder)/shop.dump"
         #expect(FileManager.default.fileExists(atPath: dump))

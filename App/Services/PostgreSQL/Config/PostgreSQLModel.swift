@@ -231,7 +231,12 @@ enum PostgreSQLBackupScript {
             pg() { tool=$1; shift; \(prefix) "$BIN/$tool" "$@"; }
             sql() { pg psql -X -A -t -v ON_ERROR_STOP=1 -d postgres "$@"; }
 
+            # The names come from PostgreSQL, which runs as another account, and root writes the
+            # file: only names MacServ itself would make, so a name can't lead out of $2.
             dump_database() {
+                case "$1" in
+                    ""|*[!A-Za-z0-9_]*) echo "Not a database name MacServ uses: $1"; return 1 ;;
+                esac
                 pg pg_dump -Fc "$1" > "$2/$1.dump"
             }
 
@@ -244,10 +249,17 @@ enum PostgreSQLBackupScript {
                 dest="$DIR/$(/bin/date +%Y-%m-%d-%H%M%S)"
                 /bin/mkdir -p "$dest" || return 1
                 dbs=$(sql -c "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres'") || { echo "Couldn't connect to PostgreSQL."; return 1; }
-                for db in $dbs; do
+                # One name per line, never split or expanded as file patterns.
+                while IFS= read -r db; do
+                    case "$db" in
+                        "") continue ;;
+                        *[!A-Za-z0-9_]*) echo "Skipped $db: not a database name MacServ uses."; continue ;;
+                    esac
                     dump_database "$db" "$dest" || { echo "Couldn't back up $db."; return 1; }
                     echo "Backed up $db."
-                done
+                done <<NAMES
+            $dbs
+            NAMES
                 pg pg_dumpall --globals-only > "$dest/roles.sql" || { echo "Couldn't back up the roles."; return 1; }
                 finish_folder "$dest"
                 /bin/ls -1d "$DIR"/20*-[0-9][0-9][0-9][0-9][0-9][0-9] 2>/dev/null | /usr/bin/sort -r | /usr/bin/tail -n +$((KEEP + 1)) | \\

@@ -174,6 +174,10 @@ struct MariaDBIntegrationTests {
         _ = try sql(MariaDBSQL.createUser("x", host: "localhost", password: "a'; DROP DATABASE shop; -- "))
         #expect(try sql("SHOW DATABASES LIKE 'shop';").output.contains("shop"))
 
+        // A database named in a way MacServ never would: the server (another account) chooses
+        // these names, and root writes files named after them, so it's skipped.
+        _ = try sql("CREATE DATABASE `../escape`;")
+
         // The backup script, run as you (no sudo).
         let script = "\(folder)/backup.sh"
         try Data(MariaDBBackupScript.render(settings, homebrewPrefix: "/opt/homebrew", runAs: nil, config: config,
@@ -181,6 +185,8 @@ struct MariaDBIntegrationTests {
             .write(to: URL(fileURLWithPath: script))
         let backup = try shell("/bin/sh", [script, "backup"])
         #expect(backup.output.contains("MACSERV-RESULT ok"), "\(backup.output)")
+        #expect(backup.output.contains("Skipped ../escape"), "\(backup.output)")
+        #expect(!manager.fileExists(atPath: "\(folder)/escape.sql") && !manager.fileExists(atPath: "\(folder)/escape.sql.gz"))
         let folders = try manager.contentsOfDirectory(atPath: "\(folder)/backups")
         let backupFolder = try #require(folders.first)
         let files = try manager.contentsOfDirectory(atPath: "\(folder)/backups/\(backupFolder)")

@@ -15,6 +15,11 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 - **Fixed:** Sign-in wouldn't start before at least one website needed sign-in (Authelia rejected the configuration).
 - **Security: less runs as root.** Database backups, restores and setup, and Let's Encrypt's lego, now run as an ordinary account (yours, the database's or a hidden one for lego) rather than root. Apache and PHP-FPM still start as root; see ARCHITECTURE.md's known caveat.
 - **Security: a stricter helper.** The helper now works on files through open folders, never following links, so another account can't redirect what it writes, deletes or gives access to. It only gives files to MacServ's service accounts, refuses group-writable files, never reads private keys back, and limits what launchd jobs it installs may be given: no privileged groups, and root jobs only get harmless environment variables. A release build only trusts other release builds.
+- **Security:** database backups only use database names MacServ itself makes (letters, numbers and _). Backups run as root and name files after the databases, so a database account that had been taken over could otherwise have steered where root wrote.
+- **Fixed:** **Erase Data** on an app's container moved folders you'd chosen for the app to the Trash. Folders you choose, and ones an app may only read, are now always left alone.
+- **Fixed:** the dashboard turned itself off if Web's settings couldn't be read, and a failed Turn On or Turn Off could leave its status job running.
+- **Fixed:** Remove MacServ from This Mac deleted MacServ's database backups. It now keeps them, and says which macOS settings it leaves as they are.
+- **Fixed:** checking for new app profiles could delete the ones you had if the download held none MacServ could read.
 - **Fixed:** scheduled PostgreSQL backups connected as a role called `root`, which didn't exist, so they failed.
 - **Fixed:** turning the dashboard off failed with "Operation was denied because the current credentials do not have the appropriate privileges". macOS doesn't let MacServ delete accounts without Full Disk Access, so the dashboard now keeps its hidden account, and MacServ says what's needed when it can't delete one.
 - **Fixed:** upgrading Go or Caddy failed and rolled back on a Mac where Sign-in wasn't set up.
