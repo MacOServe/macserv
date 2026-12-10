@@ -105,12 +105,14 @@ final class AppModel {
         monitor.tasks = tasks
         monitor.activeServices = { [weak self] in self?.activeServices ?? [] }
         monitor.containersEnabled = { [weak self] in self?.components.isEnabled(.containers) ?? true }
-        #if DASHBOARD
         monitor.every30Seconds = { [weak self] in
             guard let self else { return }
+            // Prevent sleep can change outside MacServ (or before the helper answered at launch).
+            await self.keepAwake.refresh()
+            #if DASHBOARD
             await self.dashboard.refresh(model: self)
+            #endif
         }
-        #endif
         #if SIGN_IN
         // Sign-in follows which websites need it.
         (services.first { $0.id == "apache" }?.module as? ApacheModule)?.onConfigurationChanged = { [weak self] in
@@ -132,6 +134,8 @@ final class AppModel {
         guard helper.isReady, !startupTasksDone else { return }
         startupTasksDone = true
         for controller in activeServices { await controller.syncConfiguration() }
+        // Checked at launch too, but that's skipped if the helper wasn't answering yet.
+        await keepAwake.refresh()
         #if DASHBOARD
         await dashboard.refresh(model: self)
         #endif

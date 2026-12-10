@@ -9,6 +9,10 @@ Tick an item when it's checked (`[x]`), add the date and anything you noticed, a
 
 ## To test
 
+### Overview's Power card (MacServ 0.9.0 beta 6, added 2026-12-10)
+
+- [ ] With Prevent sleep on, quit and reopen MacServ: Overview's Power card says **Preventing sleep** straight away (or within 30 seconds), without opening Power.
+
 ### Web dashboard (MacServ 0.9.0 beta 6, added 2026-12-10)
 
 - [ ] **Settings › Dashboard › Turn On** with the suggested `<mac-name>.local` address: the page opens with **Open**, from this Mac.
@@ -85,7 +89,7 @@ then Stop, Start, Update and Remove.
 
 ## Known bugs to check
 
-- [ ] Overview's Power card says "Can sleep" until Power has been opened, even with Prevent sleep on.
+None at the moment.
 
 ## Done
 

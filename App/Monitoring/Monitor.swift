@@ -31,7 +31,8 @@ final class Monitor {
     var containersEnabled: () -> Bool = { true }
     /// Scheduled tasks, for failure alerts (set by AppModel).
     var tasks: TaskStore?
-    /// Run every 30 seconds after the alerts are worked out (the web dashboard follows them).
+    /// Run every 30 seconds after the alerts are worked out (Prevent sleep's state, and the web
+    /// dashboard, which follows the alerts).
     var every30Seconds: (@MainActor () async -> Void)?
 
     /// Set by AppModel once it's initialised.
