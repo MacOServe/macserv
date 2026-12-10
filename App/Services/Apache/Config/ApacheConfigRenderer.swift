@@ -157,18 +157,13 @@ enum ApacheConfigRenderer {
         add("</Directory>")
         add()
 
-        add("# Default website: answers requests that don't match any other website.")
-        add("Include \(quote(paths.defaultSiteConfig))")
-        if settings.defaultSite.https, settings.defaultSite.redirectToHTTPS {
-            for line in redirectLines(httpsPort: settings.defaultSite.httpsPort) { add(line) }
-        }
-        add()
-
+        // The default website is a <VirtualHost> on every address Apache listens to, never the
+        // main server's own settings: every website would inherit those, a realm on "/" included.
         // With name-based virtual hosts, the first one for an address and port answers anything
         // that doesn't match another. Put the default website first so it keeps that role.
         let defaultHosts = defaultVirtualHostAddresses(settings)
         if !defaultHosts.isEmpty {
-            add("# The default website again, first for each address used by a website.")
+            add("# Default website: answers requests that don't match any other website, first for each address.")
             for address in defaultHosts {
                 add("<VirtualHost \(address)>")
                 add("    ServerName \(settings.serverName)")
@@ -227,10 +222,20 @@ enum ApacheConfigRenderer {
         return directives(http, suffix: "") + directives(https, suffix: " https")
     }
 
-    /// Every distinct `<VirtualHost>` address used by an enabled website, in first-use order.
+    /// Every distinct plain-HTTP `<VirtualHost>` address: each address Apache listens to
+    /// (General's and every enabled website's), in first-use order. A specific address is left
+    /// out when the same port is listened to on every address, as with Listen.
     static func defaultVirtualHostAddresses(_ settings: ApacheSettings) -> [String] {
+        let entries = settings.listen.map { ($0.address, $0.port) } + settings.enabledSites.map { ($0.address, $0.port) }
+        let allAddressPorts = Set(entries.filter { $0.0.isEmpty }.map(\.1))
         var seen = Set<String>()
-        return settings.enabledSites.map(\.virtualHostAddress).filter { seen.insert($0).inserted }
+        return entries.compactMap { address, port -> String? in
+            if !address.isEmpty, allAddressPorts.contains(port) { return nil }
+            var site = WebSite()
+            site.address = address
+            site.port = port
+            return site.virtualHostAddress
+        }.filter { seen.insert($0).inserted }
     }
 
     /// Web › Settings › Caching.

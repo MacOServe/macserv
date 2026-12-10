@@ -105,6 +105,25 @@ struct ApacheSitesRendererTests {
         #expect(defaultHost != nil && include != nil && defaultHost!.lowerBound < include!.lowerBound)
     }
 
+    /// A realm on the default website covering "/" used to ask for a password on every website,
+    /// because the default website's settings were also the main server's, which they inherit.
+    @Test func defaultWebsiteIsOnlyEverAVirtualHost() {
+        var settings = ApacheSettings()
+        settings.defaultSite.realms = [WebSite.Realm()]
+        for sites in [[], [site("a.example.com", port: 8080)]] {
+            settings.sites = sites
+            let text = ApacheConfigRenderer.render(settings, paths: testPaths, moduleOrder: [])
+            let include = "Include \"\(testPaths.defaultSiteConfig)\""
+            // Only ever inside a <VirtualHost>, indented.
+            #expect(!text.contains("\n" + include))
+            #expect(text.contains("<VirtualHost *:80>\n    ServerName localhost\n    " + include))
+            #expect(text.contains("<VirtualHost *:8080>") == !sites.isEmpty)
+        }
+        settings.sites = []
+        settings.listen = [.init(address: "", port: 80), .init(address: "192.168.1.2", port: 80), .init(address: "192.168.1.2", port: 81)]
+        #expect(ApacheConfigRenderer.defaultVirtualHostAddresses(settings) == ["*:80", "192.168.1.2:81"])
+    }
+
     @Test func localNetworkOnlyNarrowsEverythingElse() {
         var s = site()
         #expect(!ApacheConfigRenderer.renderSite(s, paths: testPaths).contains("Require ip"))
