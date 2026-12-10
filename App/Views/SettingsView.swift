@@ -47,6 +47,7 @@ private struct GeneralSettingsView: View {
                             loginError = error.localizedDescription
                             openAtLogin = SMAppService.mainApp.status == .enabled
                         }
+                        Task { await model.monitor.refreshReadiness() }
                     }
                 if let loginError { Text(loginError).foregroundStyle(.red).font(.callout) }
                 Toggle("Show MacServ in the menu bar", isOn: $showMenuBarExtra)
@@ -54,6 +55,7 @@ private struct GeneralSettingsView: View {
                 Text("Services keep running whether or not MacServ is open. Graphs, alerts and update checks only happen while it's open, in a window or the menu bar.")
                     .foregroundStyle(.secondary)
             }
+            AfterRestartSection(monitor: monitor)
             Section {
                 Toggle("Notify me about alerts", isOn: $monitor.notificationsEnabled)
                     .onChange(of: monitor.notificationsEnabled) { _, on in if on { monitor.requestNotificationPermission() } }
@@ -89,5 +91,54 @@ private struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Whether the server comes back by itself after a restart or a power cut. Container apps run as
+/// you, so they need you logged in (automatic login) and MacServ open; macOS services don't.
+private struct AfterRestartSection: View {
+    let monitor: Monitor
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let user = NSUserName()
+        Section {
+            if let readiness = monitor.readiness {
+                row(readiness.autoLoginUser == user && !readiness.autoLoginBlockedByProfile,
+                    readiness.autoLoginBlockedByProfile ? "Automatic login is turned off by a profile"
+                        : readiness.autoLoginUser == user ? "Logs in as you automatically"
+                        : readiness.autoLoginUser.map { "Logs in automatically as “\($0)”" } ?? "Doesn't log in automatically") {
+                    Button("Users & Groups…") { open("com.apple.Users-Groups-Settings.extension") }
+                }
+                row(!readiness.fileVaultOn, readiness.fileVaultOn ? "FileVault is on, so automatic login can't be" : "FileVault is off") {
+                    if readiness.fileVaultOn { Button("FileVault…") { open("com.apple.settings.PrivacySecurity.extension?FileVault") } }
+                }
+                row(readiness.opensAtLogin, readiness.opensAtLogin ? "MacServ opens when you log in" : "MacServ doesn't open when you log in") { EmptyView() }
+                if let power = readiness.restartsAfterPowerFailure {
+                    row(power, power ? "Starts up again after a power cut" : "Stays off after a power cut (This Mac › Power)") { EmptyView() }
+                }
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        } header: {
+            Text("After a Restart")
+        } footer: {
+            Text("Websites, databases and other macOS services start by themselves. Container apps run as you, so they only come back once you're logged in and MacServ is open: that needs automatic login, which macOS doesn't allow while FileVault is on. Automatic login means anyone who can reach the Mac gets your account, so keep it somewhere safe.")
+                .foregroundStyle(.secondary)
+        }
+        .task { await monitor.refreshReadiness() }
+    }
+
+    private func row(_ good: Bool, _ text: String, @ViewBuilder action: () -> some View) -> some View {
+        HStack {
+            Label(text, systemImage: good ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(good ? Color.green : Color.orange)
+            Spacer()
+            action()
+        }
+    }
+
+    private func open(_ pane: String) {
+        if let url = URL(string: "x-apple.systempreferences:\(pane)") { openURL(url) }
     }
 }

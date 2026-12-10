@@ -119,3 +119,54 @@ struct MonitoringConfigTests {
         #expect(settings.effectiveModules.isSuperset(of: ["status", "authz_host"]))
     }
 }
+
+struct StartupReadinessTests {
+    @Test func readsTheSettings() {
+        #expect(StartupReadiness.autoLoginUser(in: ["autoLoginUser": "sam"]) == "sam")
+        #expect(StartupReadiness.autoLoginUser(in: ["autoLoginUser": ""]) == nil)
+        #expect(StartupReadiness.autoLoginUser(in: nil) == nil)
+        #expect(StartupReadiness.blocksAutoLogin(["com.apple.login.mcx.DisableAutoLoginClient": true]))
+        #expect(StartupReadiness.blocksAutoLogin(["DisableAutoLoginClient": true]))
+        #expect(!StartupReadiness.blocksAutoLogin(["DisableAutoLoginClient": false]))
+        #expect(StartupReadiness.fileVaultOn("FileVault is On.\n"))
+        #expect(StartupReadiness.fileVaultOn("FileVault is On.\nEncryption in progress: Percent completed = 40\n"))
+        #expect(!StartupReadiness.fileVaultOn("FileVault is Off.\n"))
+        #expect(StartupReadiness.autoRestart("System-wide power settings:\n autorestart          1\n sleep 0\n") == true)
+        #expect(StartupReadiness.autoRestart(" autorestart          0\n") == false)
+        #expect(StartupReadiness.autoRestart(" sleep 1\n womp 1\n") == nil)
+    }
+
+    @Test func saysWhatsInTheWay() {
+        var ready = StartupReadiness(autoLoginUser: "sam", opensAtLogin: true)
+        #expect(ready.containersComeBack(for: "sam"))
+        #expect(ready.problems(for: "sam").isEmpty)
+        #expect(!ready.containersComeBack(for: "alex"))
+        #expect(ready.problems(for: "alex") == ["Automatic login is set to sam, not alex."])
+        ready.fileVaultOn = true
+        ready.opensAtLogin = false
+        #expect(!ready.containersComeBack(for: "sam"))
+        #expect(ready.problems(for: "sam").count == 2)
+        #expect(ready.problems(for: "sam")[0].contains("FileVault"))
+        ready.autoLoginBlockedByProfile = true
+        #expect(ready.problems(for: "sam")[0].contains("profile"))
+    }
+
+    @Test func alertsOnlyWhenContainersWouldStayDown() {
+        var snapshot = MonitorSnapshot()
+        snapshot.userName = "sam"
+        snapshot.readiness = StartupReadiness(autoLoginUser: nil, opensAtLogin: true)
+        #expect(!AlertRules.evaluate(snapshot).contains { $0.id == "startup-containers" })
+        snapshot.containersToKeepRunning = 2
+        let alert = AlertRules.evaluate(snapshot).first { $0.id == "startup-containers" }
+        #expect(alert?.severity == .warning)
+        #expect(alert?.message.contains("Automatic login is off.") == true)
+        snapshot.readiness?.autoLoginUser = "sam"
+        #expect(!AlertRules.evaluate(snapshot).contains { $0.id == "startup-containers" })
+
+        #expect(!AlertRules.evaluate(snapshot).contains { $0.id == "startup-power" })
+        snapshot.readiness?.restartsAfterPowerFailure = false
+        #expect(AlertRules.evaluate(snapshot).contains { $0.id == "startup-power" })
+        snapshot.readiness?.restartsAfterPowerFailure = true
+        #expect(!AlertRules.evaluate(snapshot).contains { $0.id == "startup-power" })
+    }
+}

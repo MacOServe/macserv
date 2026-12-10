@@ -11,6 +11,15 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### After a Restart (branch 1.1, added 2026-12-10)
+
+- [ ] Settings › General › After a Restart lists automatic login, FileVault, opening at login and (on a desktop Mac) restart after a power cut, each matching System Settings.
+- [ ] The Users & Groups… and FileVault… buttons open the right System Settings pages.
+- [ ] Turning Open MacServ when I log in on or off updates its row straight away.
+- [ ] With a container app set to keep running and automatic login off (or FileVault on), Overview shows "Container apps won't start again after a restart" within a few minutes, saying what to change. With no containers kept running, there's no alert.
+- [ ] On a Mac mini/Studio/iMac with "Start up automatically after a power failure" off, an info alert says the Mac stays off after a power cut; on a laptop there's none.
+- [ ] Set automatic login on a spare Mac with FileVault off, restart it, and container apps come back by themselves.
+
 ### Sign-in email (MacServ 0.9.0 beta 6, added 2026-12-10)
 
 - [ ] **Sign-in › Email** with a real mail server (STARTTLS on 587, and TLS on 465 if you have one): **Send Test Email** arrives; a wrong password says why.

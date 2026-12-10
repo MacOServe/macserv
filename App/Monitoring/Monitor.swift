@@ -1,4 +1,5 @@
 import Foundation
+import ServiceManagement
 import Observation
 import UserNotifications
 
@@ -69,6 +70,15 @@ final class Monitor {
         }
     }
 
+    /// Whether the server comes back by itself after a restart (Settings › General shows it).
+    private(set) var readiness: StartupReadiness?
+
+    func refreshReadiness() async {
+        var current = await StartupReadiness.read()
+        current.opensAtLogin = SMAppService.mainApp.status == .enabled
+        readiness = current
+    }
+
     /// Stops watching (when MacServ removes itself), once any check under way has finished,
     /// so nothing it does (rewriting the dashboard, restarting containers) happens afterwards.
     func stop() async {
@@ -125,6 +135,8 @@ final class Monitor {
             samples[controller.id] = series
         }
 
+        // How the Mac starts up changes rarely, and reading it starts programs: every 5 minutes.
+        if tick % 60 == 1 { await refreshReadiness() }
         updateAlerts()
         await checkForUpdatesIfDue()
         if tick % 6 == 2 { await tasks?.refresh() }
@@ -162,6 +174,9 @@ final class Monitor {
         }
 
         snapshot.failedTasks = tasks?.failures ?? [:]
+        snapshot.readiness = readiness
+        snapshot.userName = NSUserName()
+        snapshot.containersToKeepRunning = containersEnabled() ? (containers?.containers.filter(\.keepRunning).count ?? 0) : 0
         let raw = AlertRules.evaluate(snapshot)
         let rawIDs = Set(raw.map(\.id))
         // A dismissed alert comes back if the problem goes away and later returns.

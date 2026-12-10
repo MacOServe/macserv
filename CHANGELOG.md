@@ -2,6 +2,10 @@
 
 What's new in each version of MacServ. Add to **Unreleased** as you go; when making a release, rename it to the version (as in `project.yml`) and the date. `scripts/make-release.sh` turns that section into the release's notes.
 
+## 1.1 (in progress)
+
+- **After a Restart.** **Settings › General** now shows whether the server comes back by itself: automatic login, FileVault, MacServ opening at login, and starting up after a power cut, with buttons to the right System Settings. An alert says when container apps set to keep running wouldn't start again after a restart, and when the Mac would stay off after a power cut.
+
 ## Unreleased
 
 - **Web dashboard.** An optional page of tiles for your apps and websites, with the server's status: uptime, load, memory, disk, services, alerts and updates waiting. Open it from any device on your local network. Turn it on in **Settings › Dashboard**.

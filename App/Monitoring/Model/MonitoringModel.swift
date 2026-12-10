@@ -146,6 +146,11 @@ struct MonitorSnapshot: Sendable {
     var failedTasks: [String: Int] = [:]
     var freeDiskBytes: Int64?
     var totalDiskBytes: Int64?
+    /// How the Mac starts up (checked every few minutes), and who's using MacServ.
+    var readiness: StartupReadiness?
+    var userName = ""
+    /// Containers set to keep running (apps and your own).
+    var containersToKeepRunning = 0
 }
 
 /// Turns a snapshot into alerts. Pure, so the rules are easy to test.
@@ -194,6 +199,21 @@ enum AlertRules {
                 alerts.append(ServerAlert(id: "cert-expiring-\(certificate.id)", severity: .warning,
                                           title: "Certificate expires soon",
                                           message: "\(certificate.name) expires in \(certificate.daysLeft) days. Replace it before then."))
+            }
+        }
+        if let readiness = snapshot.readiness {
+            if snapshot.containersToKeepRunning > 0, !readiness.containersComeBack(for: snapshot.userName) {
+                alerts.append(ServerAlert(
+                    id: "startup-containers", severity: .warning,
+                    title: "Container apps won't start again after a restart",
+                    message: readiness.problems(for: snapshot.userName).joined(separator: " ")
+                        + " Settings › General › After a Restart shows what to change."))
+            }
+            if readiness.restartsAfterPowerFailure == false {
+                alerts.append(ServerAlert(
+                    id: "startup-power", severity: .info,
+                    title: "This Mac stays off after a power cut",
+                    message: "Turn on “Start up automatically after a power failure” in This Mac › Power, so the server comes back by itself."))
             }
         }
         for (name, code) in snapshot.failedTasks.sorted(by: { $0.key < $1.key }) {
