@@ -11,6 +11,13 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### App updates bring a newer profile (branch 1.1, added 2026-12-10)
+
+- [ ] Install a container app from a profile in `~/Library/Application Support/MacServ/Profiles` (a copy of a small one, such as Uptime Kuma), then raise its `version` and change its image tag, a plain setting and its memory. Check for New Apps or relaunch: Apps shows **Newer profile**, and Manage › Update… lists the image, the setting by name and the memory, with no values.
+- [ ] Update it: the container keeps its name, port and data, the app still signs in, and **Newer profile** goes away. Raise the memory in Containers first and check it's kept.
+- [ ] An app with PostgreSQL (such as Docmost): add a setting that uses `{{postgres.password}}` under a new name; Update says the database gets a new password, and the app still works afterwards.
+- [ ] Change a setting so a secret is built into it differently (such as `base64:{{secret.x}}`): Update says it can't apply the profile, updates only the image, and Activity explains.
+
 ### Docker-compatible API (branch 1.1, added 2026-12-10)
 
 - [ ] Containers › Settings: turn on Docker-compatible API: socktainer installs if needed, Status says Answering.

@@ -4,6 +4,7 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 
 ## 1.1 (in progress)
 
+- **App updates bring a newer profile.** When an app's profile has a newer version, **Update** also makes its container again from it (a new image tag, settings, memory, places for data) instead of only pulling a newer image. It lists what changes first, by name only, and keeps the container's name, port, data, chosen folders, secret keys and passwords, and memory or CPUs you've raised. If a value can't be carried over safely, it says so and updates the image only. Apps marks one with a newer profile.
 - **Docker-compatible API.** **Containers › Settings › Docker-compatible API** runs socktainer, so the `docker` and `docker compose` commands, and tools made for Docker, work with this Mac's containers. MacServ can install the docker command too.
 - **Wildcard certificates from Let's Encrypt.** Choose your DNS provider under **Check** (Cloudflare, Route 53, DigitalOcean, Gandi, GoDaddy, Hetzner, Linode, Namecheap, OVHcloud, Porkbun, deSEC or DNSimple) and Let's Encrypt checks through DNS: one certificate covers `*.example.com`, and it works for servers that port 80 doesn't reach. Credentials are readable only by the account lego runs as.
 - **Fixed:** the web dashboard showed websites that send visitors to HTTPS as up even when they weren't answering, and websites bound to one address as down. It now asks each website as a visitor would.

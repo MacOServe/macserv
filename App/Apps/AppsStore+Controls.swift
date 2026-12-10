@@ -64,7 +64,7 @@ extension AppsStore {
         return (200..<500).contains(code)
     }
 
-    private func container(of app: InstalledApp, model: AppModel) -> ManagedContainer? {
+    func container(of app: InstalledApp, model: AppModel) -> ManagedContainer? {
         app.containerID.flatMap { id in model.containers.containers.first { $0.id == id } }
     }
 
@@ -113,12 +113,13 @@ extension AppsStore {
     // MARK: - Updates
 
     /// What Update does, in words, for the button's help and the confirmation.
-    func updateDescription(_ app: InstalledApp) -> String {
+    func updateDescription(_ app: InstalledApp, model: AppModel) -> String {
         switch definition(of: app)?.controls.updates {
         case .ownDashboard: "\(app.name) updates itself: use Updates in its dashboard."
         case .homebrewFormula(let name): "Upgrades \(name) with Homebrew, then restarts it."
         case .homebrewCask(let name): "Quits \(app.name), upgrades \(name) with Homebrew, then opens it again."
         case .containerImage: "Downloads the newest image and recreates its container. Its data stays in its volume; it's offline for a minute or so."
+            + profileUpgradeNote(app, model: model)
         #if DNS_SERVER
         case .adGuardRelease: "Downloads AdGuard Home's newest release, checks its signature, and restarts it. DNS stops for a few seconds."
         #endif
@@ -153,9 +154,22 @@ extension AppsStore {
                 try await self.updateAdGuard(app, model: model)
             #endif
             case .containerImage:
-                guard let container = self.container(of: app, model: model) else { throw MacServError("Its container is missing.") }
+                guard var container = self.container(of: app, model: model) else { throw MacServError("Its container is missing.") }
+                let upgrade = self.profileUpgrade(for: app, model: model)
+                if case .success(let plan) = upgrade {
+                    container = plan.container
+                } else if case .failure(let error) = upgrade {
+                    self.activity.add("Apps", "\(app.name) has a newer profile that MacServ can't apply: \(error.localizedDescription) Only its image is updated.")
+                }
                 try await model.containers.pullImage(container.image)
+                if case .success(let plan) = upgrade {
+                    // After the download, so a failed one leaves it as it was.
+                    try await self.prepareProfileUpgrade(app, model: model)
+                    if plan.needsDatabasePassword { container = try await self.withNewDatabasePassword(app, model: model) }
+                }
                 if let error = await model.containers.apply(container) { throw MacServError(error) }   // recreates it from the new image
+                // Up to date with its profile now, unless a newer one couldn't be applied.
+                if case .failure = upgrade {} else { self.recordProfileVersion(of: app) }
             }
             if let port = app.port { try await self.waitForAnswer(port: port, seconds: 300, what: app.name) }
         }

@@ -227,6 +227,7 @@ extension AppsStore {
         // Worked out once: the database, volumes and container all follow it.
         let containerName = AppRecipes.containerName(appID: definition.id, others: model.containers.containers)
         var services = AppRecipes.ContainerServices()
+        app.profileVersion = ProfileCatalog.shared.all.first { $0.profile.id == definition.id }?.profile.version
         for name in recipe.secrets { services.secrets[name] = MariaDBSQL.generatePassword(length: 48) }
         var step = 2
         if !recipe.needs.isEmpty {
@@ -361,7 +362,7 @@ extension AppsStore {
 
     /// Installs a Homebrew package of PostgreSQL extensions (such as pgvector) if PostgreSQL
     /// doesn't have it yet. Homebrew builds them for its newest PostgreSQL versions only.
-    private func installExtensionPackage(_ formula: String, for module: PostgreSQLModule, model: AppModel) async throws {
+    func installExtensionPackage(_ formula: String, for module: PostgreSQLModule, model: AppModel) async throws {
         guard let prefix = model.homebrew.prefix else { throw MacServError("Homebrew is needed.") }
         let marker = formula == "pgvector" ? "vector.control" : "\(formula).control"
         let extensions = "\(prefix)/opt/\(module.settings.formula)/share/\(module.settings.formula)/extension"
@@ -376,7 +377,7 @@ extension AppsStore {
 
     /// Turns on, installs and starts PostgreSQL or Valkey on this Mac if needed, and lets
     /// containers reach it. Says what it changed in Activity.
-    private func prepareMacService(_ id: String, model: AppModel) async throws -> ServiceController {
+    func prepareMacService(_ id: String, model: AppModel) async throws -> ServiceController {
         guard let component = Component(rawValue: id), let controller = model.services.first(where: { $0.id == id }) else {
             throw MacServError("MacServ can't find its \(id) service.")
         }

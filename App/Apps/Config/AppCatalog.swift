@@ -170,6 +170,8 @@ struct InstalledApp: Codable, Equatable, Sendable, Identifiable {
     var dataFolder: String?
     /// A root-owned folder the helper made for it (AdGuard Home), deleted when it's removed.
     var rootFolder: String?
+    /// Container apps: the version of the profile it was installed (or last updated) from.
+    var profileVersion: Int?
 }
 
 /// What the installer asks for (apps other than WordPress).

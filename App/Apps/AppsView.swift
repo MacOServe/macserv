@@ -65,7 +65,7 @@ struct AppsView: View {
                             presenting: updating) { app in
             Button("Update") { Task { await store.update(app, model: model) } }
         } message: { app in
-            Text(store.updateDescription(app))
+            Text(store.updateDescription(app, model: model))
         }
         .confirmationDialog("Remove \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             presenting: removing) { app in
@@ -113,6 +113,10 @@ struct AppsView: View {
                     }
                     if status?.updateAvailable == true {
                         Text("Update available").font(.caption).foregroundStyle(.orange)
+                    }
+                    if app.profileVersion != nil, store.newerProfileVersion(of: app) != nil {
+                        Text("Newer profile").font(.caption).foregroundStyle(.orange)
+                            .help("Its profile has a newer version: Manage › Update… applies it")
                     }
                 }
                 Text("\(definition?.name ?? app.appID)\(app.installedVersion.isEmpty ? "" : " \(app.installedVersion)") · \(app.url)\(app.testOnThisMac == true ? " · test address, this Mac only" : "")")
