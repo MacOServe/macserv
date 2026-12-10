@@ -21,11 +21,13 @@ settings:
     # Apple silicon only (the README and the Homebrew cask say so); newer Xcodes default to universal.
     ARCHS: arm64
 
-# Reading YAML (app profiles and docker-compose.yml files). Pinned to an exact release.
+# Reading YAML (app profiles and docker-compose.yml files). Pinned to the commit of release
+# 6.2.2 rather than the tag, because the .xcodeproj (and with it Package.resolved) isn't checked
+# in, and a tag can be moved. To update: `git ls-remote https://github.com/jpsim/Yams refs/tags/<version>`.
 packages:
   Yams:
     url: https://github.com/jpsim/Yams
-    exactVersion: 6.2.2
+    revision: a27b21e0c81c5bf42049b897a62aaf387e80f279   # 6.2.2
 
 targets:
   MacServ:

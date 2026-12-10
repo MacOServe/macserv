@@ -17,6 +17,14 @@ open MacServ.xcodeproj
 
 The `.xcodeproj` is generated from `project.yml` and isn't checked in.
 
+MacServ uses one Swift package, [Yams](https://github.com/jpsim/Yams) (reading YAML), pinned in `project.yml` to the commit of one release. Xcode fetches it the first time you build (so that build needs the internet) and keeps it in the project's DerivedData folder. To fetch it from the command line, or before working offline:
+
+```sh
+xcodebuild -scheme MacServ -resolvePackageDependencies
+```
+
+If Xcode says **Missing package product 'Yams'** (usually after DerivedData was deleted while the project was open), use **File › Packages › Resolve Package Versions**, or close and reopen the project. **File › Packages › Reset Package Caches** is the last resort.
+
 ## Signing
 
 Signing settings come from `Config/Base.xcconfig`. Without anything else the build is ad-hoc signed ("Sign to Run Locally"), which has two drawbacks:
