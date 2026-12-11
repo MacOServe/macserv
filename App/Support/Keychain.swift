@@ -37,6 +37,19 @@ enum Keychain {
         }
     }
 
+    /// The accounts of every password MacServ keeps.
+    static func accounts() -> [String] {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll,
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let items = result as? [[String: Any]] else { return [] }
+        return items.compactMap { $0[kSecAttrAccount as String] as? String }.sorted()
+    }
+
     static func deletePassword(for account: String) {
         let match: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

@@ -107,7 +107,7 @@ final class ContainerStore {
 
     /// Runs `container` with arguments; throws its error message on failure.
     @discardableResult
-    private func run(_ arguments: [String], timeout: Duration = .seconds(30)) async throws -> ProcessResult {
+    func run(_ arguments: [String], timeout: Duration = .seconds(30)) async throws -> ProcessResult {
         guard let tool else { throw MacServError("Apple's container tool isn't installed. Click Install.") }
         let result = try await ProcessRunner.run(tool, arguments, timeout: timeout)
         guard result.exitCode == 0 else {

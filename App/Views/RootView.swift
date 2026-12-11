@@ -23,6 +23,7 @@ struct RootView: View {
     @State private var selection: SidebarItem? = .overview
     @State private var offerMove = false
     @State private var moveError: String?
+    @State private var finishingImport = false
 
     var body: some View {
         NavigationSplitView {
@@ -163,6 +164,7 @@ struct RootView: View {
         .sheet(isPresented: Bindable(model).isShowingSetup) {
             SetupAssistantView()
         }
+        .sheet(isPresented: $finishingImport) { FinishImportSheet() }
         .alert("Move MacServ to your Applications folder?", isPresented: $offerMove) {
             Button("Move to Applications") {
                 do { try ApplicationsFolder.moveAndRelaunch() } catch { moveError = error.localizedDescription }
@@ -176,7 +178,11 @@ struct RootView: View {
         } message: {
             Text("\(moveError ?? "") Drag MacServ to Applications in the Finder instead.")
         }
-        .onAppear { offerMove = ApplicationsFolder.shouldOfferMove }
+        .onAppear {
+            offerMove = ApplicationsFolder.shouldOfferMove
+            // Opened again by an import: carry on with it.
+            finishingImport = model.migration.pending != nil
+        }
         .task {
             // Notice when the user approves the helper in System Settings.
             while !Task.isCancelled {

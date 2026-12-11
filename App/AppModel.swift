@@ -16,6 +16,7 @@ final class AppModel {
     let power: PowerStore
     let apps: AppsStore
     let mail: MailStore
+    let migration: MigrationStore
     #if DASHBOARD
     let dashboard: DashboardStore
     #endif
@@ -87,6 +88,7 @@ final class AppModel {
         #else
         mail = MailStore(activity: activity)
         #endif
+        migration = MigrationStore(activity: activity)
         let php = PHPModule()
         apache.php = php
         php.websitesUsing = { [weak apache] formula in apache?.websitesUsing(php: formula) ?? [] }

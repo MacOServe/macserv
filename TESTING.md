@@ -11,6 +11,19 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Move to another Mac (branch 1.1, added 2026-12-11)
+
+Needs two Macs (or a spare user account and a fresh Mac/VM for the import side), with MacServ set up on both.
+
+- [ ] Export from a Mac with a static website, WordPress, a container app with PostgreSQL (such as Docmost), MariaDB, a backup job, a share and a file-sharing account: the file appears, Activity lists what's left out, the container app was stopped and started again, and no copy is left in the temporary folder.
+- [ ] Open the export with a wrong passphrase: it says so. Change one byte of the file: it says it was changed.
+- [ ] Import on a fresh MacServ: the summary lists the services, databases, folders, volumes and notes; **Import and Open Again** reopens MacServ and Finish Import appears.
+- [ ] Make the file-sharing account again, then Finish Import: services install and start, the databases come back (WordPress logs in with its MariaDB user), the static site and WordPress serve over HTTP, the container app starts with its data, the backup job and other tasks are scheduled, and the share is back with the account's access.
+- [ ] Get a certificate for a website and turn HTTPS on: it works.
+- [ ] Run Finish Import again: every step is skipped. **End Import** removes `~/Library/Application Support/MacServ/Import`.
+- [ ] Try to import into a MacServ that has a website: it refuses.
+- [ ] A website that runs PHP as its own account: check uploads still work after the import (its files belong to you after unpacking).
+
 ### Quick Set-up (branch 1.1, added 2026-12-11)
 
 - [ ] Home server with a real address whose port 80 reaches the Mac: Web is installed if needed, the certificate arrives, the website shows its first page over HTTPS, and the dashboard turns on. Run it again: every step says it was skipped.
