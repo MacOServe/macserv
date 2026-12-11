@@ -13,6 +13,25 @@ struct DashboardTests {
         #expect(throws: (any Error).self) { try DashboardSettings.validate(title: "two\nlines") }
     }
 
+    /// A Mac's Bonjour name can differ from its computer name ("Studio-Mac-2" when another device
+    /// already has "Studio-Mac"), and only the Bonjour name is found by other devices.
+    @Test func suggestedAddressFollowsTheBonjourNameNotTheComputerName() {
+        #expect(DashboardPaths.suggestedDomain(macName: "Nathan’s Mac Air M5", localHostName: "Nathans-Mac-Air-M5-2") == "nathans-mac-air-m5-2.local")
+        #expect(DashboardPaths.suggestedDomain(macName: "Studio Mac", localHostName: nil) == "studio-mac.local")
+        #expect(DashboardPaths.suggestedDomain(macName: "Studio Mac", localHostName: "") == "studio-mac.local")
+        #expect(DashboardPaths.bonjourDomain(localHostName: " Studio-Mac ") == "studio-mac.local")
+    }
+
+    @Test func aLocalAddressThatIsntTheBonjourNameIsCorrected() {
+        let name = "Nathans-Mac-Air-M5-2"
+        #expect(DashboardPaths.bonjourCorrection(for: "nathan-s-mac-air-m5.local", localHostName: name) == "nathans-mac-air-m5-2.local")
+        #expect(DashboardPaths.bonjourCorrection(for: " Nathan-S-Mac-Air-M5.LOCAL ", localHostName: name) == "nathans-mac-air-m5-2.local")
+        // Already right, or not a .local address (the person's own DNS or hosts file), or no Bonjour name known.
+        #expect(DashboardPaths.bonjourCorrection(for: "NATHANS-mac-air-m5-2.local", localHostName: name) == nil)
+        #expect(DashboardPaths.bonjourCorrection(for: "dash.home.example.com", localHostName: name) == nil)
+        #expect(DashboardPaths.bonjourCorrection(for: "anything.local", localHostName: nil) == nil)
+    }
+
     @Test func tileColoursAreStable() {
         let colour = DashboardContent.colour(for: "nextcloud")
         #expect(colour == DashboardContent.colour(for: "nextcloud"))

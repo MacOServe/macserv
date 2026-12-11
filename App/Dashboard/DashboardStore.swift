@@ -1,6 +1,7 @@
 #if DASHBOARD
 import Foundation
 import Observation
+import SystemConfiguration
 
 /// Turns the web dashboard on and off, and keeps what it shows up to date: MacServ rewrites
 /// `macserv.json` (and the status job's script) whenever the apps, websites, services or alerts
@@ -39,8 +40,14 @@ final class DashboardStore {
         return web(model)?.settings.sites.first { $0.id == id }
     }
 
+    /// This Mac's Bonjour name without ".local" (Sharing › Local hostname), read from the system
+    /// configuration rather than looked up in DNS, which on some networks gives another name.
+    static func localHostName() -> String? {
+        SCDynamicStoreCopyLocalHostName(nil) as String?
+    }
+
     static func suggestedDomain() -> String {
-        DashboardPaths.suggestedDomain(macName: Host.current().localizedName ?? "this-mac")
+        DashboardPaths.suggestedDomain(macName: Host.current().localizedName ?? "this-mac", localHostName: localHostName())
     }
 
     // MARK: - On and off

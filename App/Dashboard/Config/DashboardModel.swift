@@ -68,6 +68,30 @@ enum DashboardPaths {
         let name = String(cleaned).split(separator: "-").joined(separator: "-")
         return (name.isEmpty ? "this-mac" : name) + ".local"
     }
+
+    /// "studio-mac.local" for a Mac whose Bonjour name (System Settings › General › Sharing ›
+    /// Local hostname) is "Studio-Mac". That name is what other devices actually find: it can
+    /// differ from the computer name, for instance "Studio-Mac-2" when another device on the
+    /// network already has "Studio-Mac".
+    static func bonjourDomain(localHostName: String) -> String? {
+        let name = localHostName.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". \t\n"))
+        return name.isEmpty ? nil : name + ".local"
+    }
+
+    /// The Bonjour address when it's known, otherwise one made from the computer name.
+    static func suggestedDomain(macName: String, localHostName: String?) -> String {
+        localHostName.flatMap(bonjourDomain(localHostName:)) ?? suggestedDomain(macName: macName)
+    }
+
+    /// For an address ending in .local that isn't this Mac's Bonjour name, the name that would work.
+    /// Nothing answers for such an address, so browsers just hang. Nil when it's fine, or when it
+    /// isn't a .local address (those come from the person's own DNS or hosts file).
+    static func bonjourCorrection(for domain: String, localHostName: String?) -> String? {
+        let domain = domain.lowercased().trimmingCharacters(in: .whitespaces)
+        guard domain.hasSuffix(".local"), let right = localHostName.flatMap(bonjourDomain(localHostName:)),
+              domain != right else { return nil }
+        return right
+    }
 }
 
 /// What MacServ writes for the page (`macserv.json`).
