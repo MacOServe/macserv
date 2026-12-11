@@ -2,6 +2,7 @@ import SwiftUI
 
 enum SidebarItem: Hashable {
     case overview
+    case quickSetup
     case certificates
     case containers
     case fileSharing
@@ -42,6 +43,7 @@ struct RootView: View {
                         Image(systemName: "server.rack")
                     }
                     .tag(SidebarItem.overview)
+                    Label("Quick Set-up", systemImage: "wand.and.stars").tag(SidebarItem.quickSetup)
                     Label("Certificates", systemImage: "checkmark.seal").tag(SidebarItem.certificates)
                 }
                 Section("Services") {
@@ -122,6 +124,8 @@ struct RootView: View {
             switch selection {
             case .overview, nil:
                 OverviewView(selection: $selection)
+            case .quickSetup:
+                WizardsView()
             case .certificates:
                 CertificatesView()
             case .containers:

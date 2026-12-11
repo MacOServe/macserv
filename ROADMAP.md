@@ -40,7 +40,7 @@ The aim of 1.1 is a server a small office can rely on, run by someone who isn't 
 
 **Easier to run**
 
-- **Quick set-up wizards** for the common jobs, each a few questions then done: a home server (websites, HTTPS, dashboard), an office file server (shares, people, Time Machine), family photos (Immich), a website with WordPress, a team wiki or documents (Docmost, Outline), passwords (Vaultwarden), remote access (WireGuard), and backups.
+- **Quick set-up wizards** (done on the 1.1 branch, except remote access) for the common jobs, each a few questions then done: a home server (websites, HTTPS, dashboard), an office file server (shares, people, Time Machine), family photos (Immich), a website with WordPress, a team wiki or documents (Docmost, MediaWiki), passwords (Vaultwarden), and backups. Remote access (WireGuard) waits for a WireGuard app.
 - **Next steps stay in view** (done on the 1.1 branch). An app's next steps (such as finishing its own installer) stay beside it in **Apps**, with a reminder in Overview, until you mark them done. The first-run assistant points to keeping the server running.
 - **Ready after a restart** (done on the 1.1 branch). Apple's container services only run while someone is logged in, so container apps need automatic login. MacServ checks how the Mac is set up (automatic login, opening at login, power after a power cut, FileVault, which turns automatic login off) and helps put it right, explaining the trade-offs, and says on Overview when container apps won't come back by themselves.
 - **Export and import.** Save MacServ's settings, websites, certificates, databases and app data to one file, and bring them into MacServ on another Mac: for moving to a new Mac, or recovering after losing one.

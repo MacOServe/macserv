@@ -235,6 +235,12 @@ Bars turn orange at 80% and red at 95%, and the figures are always written out t
 
   All of this was checked on a running Apache: Brotli and gzip negotiation, expiry headers, MISS then HIT, cookies bypassing the cache, and a protected page still asking for a password after an authenticated request was served.
 
+## Quick Set-up (sidebar › Quick Set-up)
+
+- **Wizards are plans, not new install code.** `Wizard` (in `App/Wizards/Config`, tested) turns a wizard's few answers into an ordered list of `Wizard.Step`s after checking them; `WizardRunner` carries each out through the store its own pane uses: `AppsStore.prepareMacService` (turn a component on, install and start it), `CertificateStore.requestLetsEncrypt`, `AppsStore.addWebsite`, `DashboardStore.turnOn`, `DirectoryStore.createAccount`, `FileSharingStore.save`, `AppsStore.install` and `installWordPress`, `BackupsStore.save`. So everything a wizard makes is ordinary and can be changed in its pane.
+- **Re-runnable.** A step whose result already exists (the service running, a certificate MacServ has covering the address, the website, account, share, app at that address, or the backup) is skipped and says so, and the runner stops at the first failure, so a wizard can be run again after fixing the cause. Nothing is undone: what was made stays, as it would if made by hand.
+- **Wizards:** home server (Web, Let's Encrypt, a website in `/Users/Shared/Sites/<address>` with a first page, the dashboard), office file server (File Sharing on, a sharing-only account per person, an SMB 3-encrypted share and an optional Time Machine share, each person read & write), family photos (Immich), a WordPress website (Web, PHP, MariaDB), team wiki or documents (Docmost, or MediaWiki), passwords (Vaultwarden), and backups (a nightly rsync copy as root to a disk in `/Volumes`, of websites, apps' folders and MariaDB's and PostgreSQL's own nightly backup folders). Apps that need HTTPS can't be planned without it. Passwords stay in memory and never appear in step titles or Activity. A wizard is hidden when this edition doesn't have its apps.
+
 ## Apps (sidebar › Apps)
 
 - **A catalog of apps**, each marked as running natively with Web, PHP and MariaDB, as a Homebrew service, in a container, or as a Mac app, always behind its own website. Available: WordPress, MediaWiki, Nextcloud, Vaultwarden, Paperless-ngx, Docmost, Immich, Forgejo, SFTPGo, AdGuard Home and Jellyfin.

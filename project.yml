@@ -119,6 +119,7 @@ targets:
       - path: App/Apps/Config
       - path: App/BuiltIn/SystemInfo.swift
       - path: App/Backups/Config
+      - path: App/Wizards/Config
       - path: App/Views/HelpContent.swift
       - path: Profiles
         type: folder

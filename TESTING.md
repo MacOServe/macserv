@@ -11,6 +11,17 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Quick Set-up (branch 1.1, added 2026-12-11)
+
+- [ ] Home server with a real address whose port 80 reaches the Mac: Web is installed if needed, the certificate arrives, the website shows its first page over HTTPS, and the dashboard turns on. Run it again: every step says it was skipped.
+- [ ] Home server with HTTPS off: an http website, no certificate step.
+- [ ] Office file server with two people and a Time Machine folder on another disk: both accounts can connect from another Mac (Finder › Go › Connect to Server), read and write the share, and Time Machine on that Mac offers the Time Machine share.
+- [ ] Family photos, passwords and team documents (Docmost and MediaWiki): each installs with its certificate; Apps shows the next steps.
+- [ ] WordPress website: Web, PHP and MariaDB are turned on and started if they weren't, and WordPress installs.
+- [ ] Backups to a disk in /Volumes: the job appears in Backups with the suggested folders; Run Now copies them, including MariaDB's backups folder.
+- [ ] Make a step fail (an address that doesn't reach the Mac): the wizard stops there with the reason, Activity says the same, and Try Again carries on after fixing it.
+- [ ] In a build without apps (`MACSERV_FEATURES=""`), wizards whose apps aren't there are hidden.
+
 ### App updates bring a newer profile (branch 1.1, added 2026-12-10)
 
 - [ ] Install a container app from a profile in `~/Library/Application Support/MacServ/Profiles` (a copy of a small one, such as Uptime Kuma), then raise its `version` and change its image tag, a plain setting and its memory. Check for New Apps or relaunch: Apps shows **Newer profile**, and Manage › Update… lists the image, the setting by name and the memory, with no values.

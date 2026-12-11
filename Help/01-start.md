@@ -13,6 +13,10 @@ MacServ turns a Mac into a server for websites, databases, file sharing and more
 1. In **Settings** (⌘,), turn on **Open MacServ when I log in**, so monitoring and alerts keep working.
 1. In **This Mac › Power**, turn on **Prevent sleep**, so the server stays reachable.
 
+## Quick Set-up
+
+**Quick Set-up** in the sidebar sets up a common job in a few questions: a home server, an office file server with Time Machine, family photos, a WordPress website, a team wiki or documents, passwords, or nightly backups. It lists every step before it starts and shows each one as it goes. Everything it makes is ordinary: change it afterwards in its own pane. If a step fails (often the address not reaching this Mac yet, which Let's Encrypt needs), fix the cause and run the wizard again: it skips what's already done.
+
 ## Tips
 
 #if ALL_APPS
