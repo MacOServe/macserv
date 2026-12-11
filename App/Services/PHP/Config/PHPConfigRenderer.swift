@@ -46,8 +46,9 @@ enum PHPConfigRenderer {
         [
             "[\(name)]",
             // No user, group or listen.owner: the process already is its account, and only root
-            // could change them. Apache connects as _www: the socket is _www's (the shared one),
-            // or belongs to the group _www through its folder (a website's).
+            // could change them. Apache connects as _www with Apache's group: the shared socket
+            // is _www's; a website's gets Apache's group from its folder (not _www's group, as
+            // the shared PHP runs as _www and could otherwise run code as the website).
             "listen = \(quote(socket))",
             "listen.mode = 0660",
             // Workers start when requests arrive and stop when idle, which suits a Mac that

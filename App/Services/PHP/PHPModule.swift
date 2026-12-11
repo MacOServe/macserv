@@ -84,6 +84,7 @@ final class PHPModule: ServiceModule {
     func applyConfiguration(in context: ServiceContext) async throws -> Bool {
         let settings = self.settings
         try settings.validate()
+        try await context.helper.ensureApacheGroup()
 
         var files: [ConfigFile] = []
         var checks: [(version: PHPVersionSettings, paths: PHPPaths, pools: [PHPSitePool])] = []
@@ -107,12 +108,13 @@ final class PHPModule: ServiceModule {
             for (version, paths, pools) in toCheck { try await Self.check(version, paths: paths, pools: pools) }
         }
         // Each account's folder for its socket and pid. The shared one can be looked into (so
-        // MacServ can see its socket); a website's only by its account and Apache (group _www).
+        // MacServ can see its socket); a website's only by its account and Apache's group, which
+        // the shared PHP (_www) doesn't have. Its socket takes the folder's group.
         for (_, paths, pools) in toCheck {
             for account in PHPConfigRenderer.accounts(sitePools: pools) {
                 let shared = account == PHPPaths.sharedAccount
                 try await context.helper.createDirectory(paths.runDirectory(account: account), mode: shared ? 0o755 : 0o750,
-                                                         owner: account, group: "_www")
+                                                         owner: account, group: shared ? "_www" : SiteAccounts.apacheGroup)
             }
         }
         let removed = try await removeRetiredJobs(keeping: Set(try daemons(in: context).map(\.label)), in: context)

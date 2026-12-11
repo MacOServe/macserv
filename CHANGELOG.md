@@ -22,6 +22,8 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 
 ## Unreleased
 
+- **Security: websites with their own PHP account are now kept apart from the shared PHP.** PHP on a website using the shared PHP could read the files of a website whose PHP runs as its own account (such as WordPress's database password), and run PHP as that account through its PHP-FPM socket, because both were open to `_www`, which the shared PHP runs as. Now only Apache can read those folders and use those sockets. MacServ updates existing websites by itself when it first opens; it hands each such folder to its account again, as when the website was set up.
+
 ## 1.0.0-beta.2 (2026-12-10)
 
 - **Fixed:** the web dashboard's address didn't work on a Mac whose Bonjour name differs from its computer name, such as `Nathans-Mac-Air-M5-2` when another device already has `Nathans-Mac-Air-M5`: nothing answered for the suggested `.local` address, so browsers just waited. MacServ now suggests this Mac's real Bonjour name (System Settings › General › Sharing › Local hostname), and Settings › Dashboard warns when a `.local` address doesn't match it, with a button to use the right one. If you saw this, open Settings › Dashboard, click **Use…** and then **Save**.

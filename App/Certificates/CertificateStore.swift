@@ -452,7 +452,7 @@ final class CertificateStore {
 
     /// The hidden account whose group may read private keys (Apache's).
     func ensureKeyGroup() async throws {
-        if getgrnam(CertificatePaths.keyGroup) == nil { try await helper.createSiteAccount(CertificatePaths.keyGroup) }
+        try await helper.ensureApacheGroup()
     }
 
     private func install(certificateFrom path: String, to destination: String) async throws {

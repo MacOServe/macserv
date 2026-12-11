@@ -223,7 +223,7 @@ struct ApacheSitesRendererTests {
         let order = ApacheModuleCatalog.loadOrder(fromConfig: (try? String(contentsOfFile: paths.originalConfig, encoding: .utf8)) ?? "")
         for model in ApacheSettings.ProcessingModel.allCases {
             settings.processingModel = model
-            try Data(ApacheConfigRenderer.render(settings, paths: paths, moduleOrder: order).utf8)
+            try Data(ApacheConfigRenderer.render(settings, paths: paths, moduleOrder: order, group: "_www").utf8)
                 .write(to: URL(fileURLWithPath: paths.mainConfig))
             try Data(ApacheConfigRenderer.renderDefaultSite(settings.defaultSite, paths: paths).utf8)
                 .write(to: URL(fileURLWithPath: paths.defaultSiteConfig))
@@ -329,7 +329,7 @@ struct ApacheWithoutRootTests {
         #expect(ApacheConfigRenderer.rootListens(settings) == ["192.168.1.10:80"])
         let text = ApacheConfigRenderer.render(settings, paths: .homebrew(prefix: "/opt/homebrew"), moduleOrder: [])
         #expect(text.contains("User _www"))
-        #expect(text.contains("Group _www"))
+        #expect(text.contains("Group \(SiteAccounts.apacheGroup)"))
 
         settings.listen = [.init(address: "::1", port: 443)]
         settings.sites = []

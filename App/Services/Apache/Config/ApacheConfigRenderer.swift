@@ -63,7 +63,9 @@ enum ApacheConfigRenderer {
 
     // MARK: - Main configuration
 
-    static func render(_ settings: ApacheSettings, paths: ApachePaths, moduleOrder: [String]) -> String {
+    /// `group` is the workers' group (tests pass a group that exists everywhere).
+    static func render(_ settings: ApacheSettings, paths: ApachePaths, moduleOrder: [String],
+                       group: String = SiteAccounts.apacheGroup) -> String {
         var out: [String] = []
         func add(_ line: String = "") { out.append(line) }
 
@@ -85,11 +87,12 @@ enum ApacheConfigRenderer {
         add()
 
         if needsRoot(settings) {
-            // launchd starts it as root (see needsRoot); its processes switch to _www.
+            // launchd starts it as root (see needsRoot); its processes switch to _www with
+            // Apache's group (and _www's own, as macOS counts the primary group).
             add("User _www")
-            add("Group _www")
+            add("Group \(group)")
         } else {
-            add("# launchd starts Apache as _www, so it never has root's rights.")
+            add("# launchd starts Apache as _www with Apache's group, so it never has root's rights.")
         }
         add("ServerName \(settings.serverName)")
         if !settings.serverAdmin.isEmpty { add("ServerAdmin \(settings.serverAdmin)") }

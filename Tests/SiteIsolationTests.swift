@@ -134,4 +134,18 @@ struct SiteIsolationTests {
         // Its own messages go to standard error, which launchd sends to the job's log.
         #expect(output.contains("ready to handle connections") || output.isEmpty || output.contains("NOTICE"), "\(output)")
     }
+
+    /// Apache's workers have Apache's group, which the shared PHP (also _www) doesn't, so only
+    /// Apache can use websites' sockets and read their folders.
+    @Test func apacheWorkersUseApachesGroup() {
+        var settings = ApacheSettings()
+        // Run as _www by launchd: the group is the job's.
+        #expect(!ApacheConfigRenderer.render(settings, paths: .homebrew(prefix: "/opt/homebrew"), moduleOrder: []).contains("\nGroup "))
+        // Root, for one address on a low port: the workers switch to _www and Apache's group.
+        settings.listen = [.init(address: "127.0.0.1", port: 80)]
+        let text = ApacheConfigRenderer.render(settings, paths: .homebrew(prefix: "/opt/homebrew"), moduleOrder: [])
+        #expect(text.contains("User _www\n"))
+        #expect(text.contains("Group \(SiteAccounts.apacheGroup)\n"))
+        #expect(SiteAccounts.apacheGroup.hasPrefix("_ms"))
+    }
 }

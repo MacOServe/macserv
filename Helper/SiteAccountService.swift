@@ -70,7 +70,8 @@ extension HelperService {
 
     /// Hands a folder to a website's or app's account: owned by it (mode 0750, so other accounts
     /// can't look in), still changeable by you (`admin`) and, for websites, readable by Apache
-    /// (_www), through inherited access entries on the folder and everything in it.
+    /// (its group, not the user _www that the shared PHP also runs as), through inherited access
+    /// entries on the folder and everything in it.
     ///
     /// Only folders you own (or that the account already owns), never a whole disk. Ownership is
     /// changed through open file descriptors, never following links, and skips files with other
@@ -109,7 +110,8 @@ extension HelperService {
             // Takes away an earlier Apache entry too, when Apache shouldn't read it now; through
             // the open folder, never following links, skipping hard-linked files and other disks.
             try AccessTree.apply(adding: try entries.map(AccessEntry.init),
-                                 removing: try [SiteAccounts.webServerReadEntry, SiteAccounts.adminEntry(admin)].map(AccessEntry.init),
+                                 removing: try [SiteAccounts.webServerReadEntry, SiteAccounts.legacyWebServerReadEntry,
+                                                SiteAccounts.adminEntry(admin)].map(AccessEntry.init),
                                  toOpen: fd)
         })
     }

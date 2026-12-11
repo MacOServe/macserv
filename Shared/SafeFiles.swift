@@ -234,7 +234,9 @@ enum AccessTree {
         var info = stat()
         guard fstat(root, &info) == 0 else { throw SafeFiles.error("look at a folder") }
         let add = try adding.map { ($0, try $0.uuid()) }
-        let remove = try removing.map { ($0, try $0.uuid()) }
+        // An account or group that doesn't exist (such as Apache's group before Apache is set
+        // up) has no entries to take away.
+        let remove = removing.compactMap { entry in (try? entry.uuid()).map { (entry, $0) } }
         try update(root, adding: add, removing: remove, inherited: false)
         try walk(root, device: info.st_dev, adding: add, removing: remove)
     }

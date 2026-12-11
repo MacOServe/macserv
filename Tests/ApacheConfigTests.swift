@@ -128,7 +128,7 @@ struct ApacheConfigRendererTests {
             for modules in [ApacheSettings.defaultModules, Set(available)] {
                 settings.enabledModules = modules
                 if model != .prefork { settings.enabledModules.remove("cgi") }
-                let text = ApacheConfigRenderer.render(settings, paths: testPaths, moduleOrder: order)
+                let text = ApacheConfigRenderer.render(settings, paths: testPaths, moduleOrder: order, group: "_www")
                 try Data(text.utf8).write(to: URL(fileURLWithPath: testPaths.mainConfig))
                 try Data(ApacheConfigRenderer.renderDefaultSite(settings.defaultSite, paths: testPaths).utf8)
                     .write(to: URL(fileURLWithPath: testPaths.defaultSiteConfig))

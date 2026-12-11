@@ -11,12 +11,21 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Websites' own PHP kept from the shared PHP (MacServ 1.0.0 beta 3, added 2026-12-11)
+
+- [ ] Upgrade from beta 2 with a website on its own PHP account (such as WordPress) and one on the shared PHP: when MacServ opens, Activity says it's letting only Apache read the first website's folder; both websites still work, including images, uploads and plugin updates.
+- [ ] `ls -le` on that website's folder: the entry is for the `_ms…` Apache group, and no `user:_www` entry is left (on the folder and on files inside).
+- [ ] `ls -l "/Library/Application Support/MacServ/php/php/"`: the website's socket belongs to its account and the Apache group, mode `srw-rw----`; the shared `fpm.sock` is `_www`'s.
+- [ ] A PHP page on the shared-PHP website can't read a file in the other website's folder (`file_get_contents` fails), and can't connect to its socket (`stream_socket_client("unix://…sock")` is refused).
+- [ ] `ps -axo user,group,command | grep httpd`: the workers run as `_www` with the `_ms…` group.
+- [ ] A new website with its own PHP account works from scratch on a Mac that never had the Apache group.
+
 ### Apache without root (branch 1.1, added 2026-12-11)
 
 - [ ] Upgrade from a 1.0 install with Apache running, HTTPS websites (one Let's Encrypt, one self-signed or imported) and a PHP website: when 1.1 opens, Activity says Apache was started again as `_www`; `ps -axo user,command | grep httpd` shows no root httpd; every website, HTTPS and PHP still work.
-- [ ] `ls -l "/Library/Application Support/MacServ/certificates/"*/key.pem`: each key used by a website is `root` with the `_ms…` key group, mode 640 (keys of certificates no website uses stay 600).
+- [ ] `ls -l "/Library/Application Support/MacServ/certificates/"*/key.pem`: each key used by a website is `root` with the `_ms…` Apache group, mode 640 (keys of certificates no website uses stay 600).
 - [ ] As a website's own PHP account and as the shared PHP (a PHP page that tries `file_get_contents` on a `key.pem`): it can't read it.
-- [ ] Let's Encrypt **Renew Now** (forced, or a new certificate): the new `key.pem` is 640 with the key group, and Apache picks it up.
+- [ ] Let's Encrypt **Renew Now** (forced, or a new certificate): the new `key.pem` is 640 with the Apache group, and Apache picks it up.
 - [ ] `/Library/Logs/MacServ/apache-*.log` belong to `_www` (group admin); add a website with logging on and its log appears and fills.
 - [ ] Give a website a specific address on port 80: General shows the orange note, Save restarts Apache as root (Activity says why), and it serves on that address. Change it back to every address: Apache runs as `_www` again.
 - [ ] Graceful restart still works (Save with Apache running: no dropped requests, `ps` shows the same main process).
@@ -29,7 +38,7 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 - [ ] Add a website with its own PHP account: its job (`com.macserv.service.<version>-ms…-fpm`) appears and its PHP works. Remove the website: the job goes.
 - [ ] Add and remove a PHP version: its jobs come and go. Stop and Start PHP: all of them stop and start.
 - [ ] WordPress (its own account) can upload media and update plugins.
-- [ ] `ls -l "/Library/Application Support/MacServ/php/php/"`: `_www` and each `_ms…` folder belong to their account with the group `_www`; the sockets inside are mode 0660.
+- [ ] `ls -l "/Library/Application Support/MacServ/php/php/"`: `_www`'s folder belongs to `_www` (group `_www`) and each `_ms…` folder to its account with the `_ms…` Apache group, mode 0750; the sockets inside are mode 0660. The shared PHP can't connect to a website's socket.
 
 ### Move to another Mac (branch 1.1, added 2026-12-11)
 
