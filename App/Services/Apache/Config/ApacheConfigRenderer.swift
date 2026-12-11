@@ -60,7 +60,9 @@ enum ApacheConfigRenderer {
 
     // MARK: - Main configuration
 
-    static func render(_ settings: ApacheSettings, paths: ApachePaths, moduleOrder: [String]) -> String {
+    /// `group` is the workers' group (tests pass a group that exists everywhere).
+    static func render(_ settings: ApacheSettings, paths: ApachePaths, moduleOrder: [String],
+                       group: String = SiteAccounts.apacheGroup) -> String {
         var out: [String] = []
         func add(_ line: String = "") { out.append(line) }
 
@@ -82,7 +84,8 @@ enum ApacheConfigRenderer {
         add()
 
         add("User _www")
-        add("Group _www")
+        // _www keeps its own group too (macOS counts the primary group), for website folders.
+        add("Group \(group)")
         add("ServerName \(settings.serverName)")
         if !settings.serverAdmin.isEmpty { add("ServerAdmin \(settings.serverAdmin)") }
         add("ServerTokens \(settings.hideServerVersion ? "Prod" : "Full")")

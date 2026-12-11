@@ -257,6 +257,11 @@ final class HelperClient {
         try await callVoid { $0.createSiteAccount(name: name, reply: $1) }
     }
 
+    /// Makes Apache's group (a hidden account of the same name) if it isn't there yet.
+    func ensureApacheGroup() async throws {
+        if getgrnam(SiteAccounts.apacheGroup) == nil { try await createSiteAccount(SiteAccounts.apacheGroup) }
+    }
+
     func deleteSiteAccount(_ name: String) async throws {
         try await callVoid { $0.deleteSiteAccount(name: name, reply: $1) }
     }

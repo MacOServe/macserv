@@ -8,6 +8,11 @@ enum SiteAccounts {
     /// Below 500, so macOS treats them as system accounts and hides them from the login window.
     static let idRange = 400...499
 
+    /// The group Apache's workers run with (as user _www), and the only one besides each website's
+    /// own account that may use the website's PHP socket. The shared PHP runs as _www too, but
+    /// without this group, so PHP on one website can't run code as another website's account.
+    static let apacheGroup = name(for: UUID(uuidString: "3B9E2F71-6C4D-4A85-B0E7-91D2C5A8F346")!)
+
     /// "_ms" and the first 8 hex digits of the website's ID, e.g. "_ms1a2b3c4d".
     static func name(for siteID: UUID) -> String {
         "_ms" + String(siteID.uuidString.lowercased().filter(\.isHexDigit).prefix(8))
@@ -34,8 +39,12 @@ enum SiteAccounts {
         }
     }
 
-    /// Apache (_www) may read the website's files, to serve images, CSS and the like.
-    static let webServerReadEntry = "user:_www allow list,search,read,readattr,readextattr,readsecurity,file_inherit,directory_inherit"
+    /// Apache may read the website's files, to serve images, CSS and the like: its group, not
+    /// the user _www, which the shared PHP runs as too.
+    static let webServerReadEntry = "group:\(apacheGroup) allow \(webServerReadPermissions)"
+    /// The entry MacServ gave before 1.0 beta 3, taken away when a folder is handed over again.
+    static let legacyWebServerReadEntry = "user:_www allow \(webServerReadPermissions)"
+    private static let webServerReadPermissions = "list,search,read,readattr,readextattr,readsecurity,file_inherit,directory_inherit"
 
     /// You can still change the website's files in the Finder.
     static func adminEntry(_ user: String) -> String {

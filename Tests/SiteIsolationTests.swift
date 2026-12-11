@@ -48,6 +48,11 @@ struct SiteIsolationTests {
         #expect(text.contains("[www]\nuser = _www"))
         #expect(text.contains("[\(pool.name)]\nuser = \(site.phpAccount)\ngroup = \(site.phpAccount)"))
         #expect(text.contains(#"listen = "\#(PHPPaths.siteSocket(formula: "php", siteID: site.id))""#))
+        // Only Apache's workers (and the website itself) may use a website's socket: not the
+        // shared PHP, which runs as _www.
+        #expect(text.contains("listen.owner = _www\nlisten.group = _www"))
+        #expect(text.contains("listen.owner = \(site.phpAccount)\nlisten.group = \(SiteAccounts.apacheGroup)\nlisten.mode = 0660"))
+        #expect(text.components(separatedBy: "listen.group = _www").count == 2)
         // Every pool gets the version's php.ini settings.
         #expect(text.components(separatedBy: "php_value[memory_limit] = 256M").count == 3)
         // Unix sockets have a 104-byte path limit.
@@ -65,7 +70,9 @@ struct SiteIsolationTests {
         // php-fpm -t checks each pool's account and same-named group exist, as website accounts have.
         let pools = [PHPSitePool(siteID: UUID(), formula: "php", account: "nobody"),
                      PHPSitePool(siteID: UUID(), formula: "php", account: "_www")]
-        try Data(PHPConfigRenderer.fpmConfig(PHPVersionSettings(), paths: paths, sitePools: pools).utf8).write(to: URL(fileURLWithPath: paths.fpmConfig))
+        // Apache's group doesn't exist on every Mac that runs the tests; _www does.
+        try Data(PHPConfigRenderer.fpmConfig(PHPVersionSettings(), paths: paths, sitePools: pools, apacheGroup: "_www").utf8)
+            .write(to: URL(fileURLWithPath: paths.fpmConfig))
         try Data(PHPConfigRenderer.extensionsIni(PHPVersionSettings()).utf8).write(to: URL(fileURLWithPath: paths.extensionsIni))
         let process = Process()
         process.executableURL = URL(fileURLWithPath: paths.phpFPM)
@@ -78,5 +85,12 @@ struct SiteIsolationTests {
         let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
         #expect(process.terminationStatus == 0, "\(output)")
+    }
+
+    @Test func apacheWorkersUseApachesGroup() {
+        let text = ApacheConfigRenderer.render(ApacheSettings(), paths: .homebrew(prefix: "/opt/homebrew"), moduleOrder: [])
+        #expect(text.contains("User _www\n"))
+        #expect(text.contains("Group \(SiteAccounts.apacheGroup)\n"))
+        #expect(SiteAccounts.apacheGroup.hasPrefix("_ms"))
     }
 }

@@ -77,6 +77,7 @@ final class PHPModule: ServiceModule {
     func applyConfiguration(in context: ServiceContext) async throws -> Bool {
         let settings = self.settings
         try settings.validate()
+        try await context.helper.ensureApacheGroup()
 
         var files: [ConfigFile] = []
         var checks: [(version: PHPVersionSettings, paths: PHPPaths, pools: [PHPSitePool])] = []
@@ -144,16 +145,33 @@ final class PHPModule: ServiceModule {
     var supportsGracefulReload: Bool { true }
 
     /// SIGUSR2 makes PHP-FPM reload gracefully. Versions that aren't running yet (just added)
-    /// are started instead.
+    /// are started instead. A graceful reload keeps the sockets PHP-FPM already has, so a
+    /// version with a website socket that isn't Apache's group's yet (made before 1.0 beta 3)
+    /// is started again, which makes them afresh.
     func reload(in context: ServiceContext) async throws {
+        let sockets = Dictionary(grouping: sitePools(), by: \.formula).mapValues { $0.map { PHPPaths.siteSocket(formula: $0.formula, siteID: $0.siteID) } }
         for spec in try daemons(in: context) {
             if (try? await context.helper.daemonStatus(spec.label))?.state == .running {
-                try await context.helper.signalDaemon(spec.label, signal: SIGUSR2)
+                let formula = settings.versions.first { Self.label(for: $0.formula) == spec.label }?.formula ?? ""
+                if (sockets[formula] ?? []).contains(where: { !Self.belongsToApacheGroup($0) }) {
+                    try await context.helper.restartDaemon(spec.label)
+                    context.activity.add(displayName, "Started \(spec.label) again, so only Apache can use websites' own PHP.")
+                } else {
+                    try await context.helper.signalDaemon(spec.label, signal: SIGUSR2)
+                }
             } else {
                 try await context.helper.installDaemon(spec)
                 try await context.helper.startDaemon(spec.label)
             }
         }
+    }
+
+    /// Whether a socket that exists belongs to Apache's group (a missing one is made right on start).
+    nonisolated static func belongsToApacheGroup(_ path: String) -> Bool {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return true }
+        guard let group = getgrnam(SiteAccounts.apacheGroup) else { return false }
+        return info.st_gid == group.pointee.gr_gid
     }
 
     func conflicts(in context: ServiceContext, isRunning: Bool) async -> [ServiceConflict] {

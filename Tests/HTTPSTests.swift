@@ -272,7 +272,7 @@ struct ApacheHTTPSTests {
             settings.defaultSite.https = defaultHTTPS
             settings.defaultSite.redirectToHTTPS = defaultHTTPS
             settings.defaultSite.certificateID = defaultHTTPS ? a.certificateID : nil
-            try Data(relocate(ApacheConfigRenderer.render(settings, paths: testPaths, moduleOrder: order)).utf8)
+            try Data(relocate(ApacheConfigRenderer.render(settings, paths: testPaths, moduleOrder: order, group: "_www")).utf8)
                 .write(to: URL(fileURLWithPath: testPaths.mainConfig))
             try Data(relocate(ApacheConfigRenderer.renderDefaultSite(settings.defaultSite, paths: testPaths)).utf8)
                 .write(to: URL(fileURLWithPath: testPaths.defaultSiteConfig))

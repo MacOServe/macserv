@@ -8,7 +8,9 @@ enum PHPConfigRenderer {
 
     /// The version's shared pool ([www], as _www) plus one pool per website that runs its PHP
     /// as its own account.
-    static func fpmConfig(_ version: PHPVersionSettings, paths: PHPPaths, sitePools: [PHPSitePool] = []) -> String {
+    /// `apacheGroup` may use websites' sockets (tests pass a group that exists everywhere).
+    static func fpmConfig(_ version: PHPVersionSettings, paths: PHPPaths, sitePools: [PHPSitePool] = [],
+                          apacheGroup: String = SiteAccounts.apacheGroup) -> String {
         var lines = [
             header,
             "",
@@ -21,11 +23,11 @@ enum PHPConfigRenderer {
             "",
             // The master runs as root (launchd starts it); the shared pool's PHP runs as Apache's user.
         ]
-        lines += pool(name: "www", user: "_www", socket: paths.socket, version: version)
+        lines += pool(name: "www", user: "_www", socket: paths.socket, socketGroup: "_www", version: version)
         for site in sitePools {
             lines.append("")
             lines.append("; A website's own pool: its PHP runs as \(site.account) and can only reach its own files.")
-            lines += pool(name: site.name, user: site.account, socket: siteSocket(site, paths: paths), version: version)
+            lines += pool(name: site.name, user: site.account, socket: siteSocket(site, paths: paths), socketGroup: apacheGroup, version: version)
         }
         lines.append("")
         return lines.joined(separator: "\n")
@@ -36,15 +38,16 @@ enum PHPConfigRenderer {
         "\(paths.directory)/\(site.account).sock"
     }
 
-    private static func pool(name: String, user: String, socket: String, version: PHPVersionSettings) -> [String] {
+    private static func pool(name: String, user: String, socket: String, socketGroup: String, version: PHPVersionSettings) -> [String] {
         [
             "[\(name)]",
             "user = \(user)",
             "group = \(user)",
             "listen = \(quote(socket))",
-            // Apache connects as _www.
-            "listen.owner = _www",
-            "listen.group = _www",
+            // Apache's workers connect as _www with Apache's group. A website's own socket isn't
+            // _www's: the shared PHP runs as _www, and could otherwise run code as the website.
+            "listen.owner = \(user)",
+            "listen.group = \(socketGroup)",
             "listen.mode = 0660",
             // Workers start when requests arrive and stop when idle, which suits a Mac that
             // also does other things.

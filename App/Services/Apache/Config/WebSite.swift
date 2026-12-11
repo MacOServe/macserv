@@ -92,6 +92,10 @@ struct WebSite: Codable, Equatable, Sendable, Identifiable {
     var phpIsolated = false
     /// The folder last handed to that account, so it's only redone when the folder changes.
     var phpPreparedFolder = ""
+    /// Which access entries that folder was given: 0 let the user _www read it (as the shared
+    /// PHP runs, so it could read the website's files); 1 lets only Apache's group read it.
+    var phpFolderAccess = 0
+    static let currentFolderAccess = 1
 
     var phpAccount: String { SiteAccounts.name(for: id) }
     var usesIsolatedPHP: Bool { !phpVersion.isEmpty && phpIsolated }
@@ -155,6 +159,7 @@ struct WebSite: Codable, Equatable, Sendable, Identifiable {
         phpVersion = try c.decodeIfPresent(String.self, forKey: .phpVersion) ?? d.phpVersion
         phpIsolated = try c.decodeIfPresent(Bool.self, forKey: .phpIsolated) ?? d.phpIsolated
         phpPreparedFolder = try c.decodeIfPresent(String.self, forKey: .phpPreparedFolder) ?? d.phpPreparedFolder
+        phpFolderAccess = try c.decodeIfPresent(Int.self, forKey: .phpFolderAccess) ?? d.phpFolderAccess
         proxyTarget = try c.decodeIfPresent(String.self, forKey: .proxyTarget) ?? d.proxyTarget
         #if SIGN_IN
         signIn = try c.decodeIfPresent(SignInRule.self, forKey: .signIn)

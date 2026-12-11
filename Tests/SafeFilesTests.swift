@@ -119,7 +119,10 @@ struct SafeFilesTests {
         try FileManager.default.createDirectory(atPath: tree + "/sub", withIntermediateDirectories: true)
         _ = try run("/bin/chmod", ["+a", "group:everyone deny delete", tree])
         _ = try run("/bin/chmod", ["+ai", "group:everyone deny delete", tree])   // an inherited one too
-        try AccessTree.apply(adding: [try AccessEntry(SiteAccounts.webServerReadEntry)], removing: [], to: tree)
+        // The old _www entry: Apache's group doesn't exist on every Mac that runs the tests.
+        // Removing an entry for a group that doesn't exist is skipped, not an error.
+        try AccessTree.apply(adding: [try AccessEntry(SiteAccounts.legacyWebServerReadEntry)],
+                             removing: [try AccessEntry("group:_msnosuch0 allow read")], to: tree)
         let lines = acl(tree).split(separator: "\n").map(String.init)
         let mine = try #require(lines.firstIndex { $0.contains("_www") && $0.contains("allow") })
         let inherited = try #require(lines.firstIndex { $0.contains("inherited") })
@@ -128,7 +131,9 @@ struct SafeFilesTests {
 
     @Test func accessEntriesParse() throws {
         let entry = try AccessEntry(SiteAccounts.webServerReadEntry)
-        #expect(entry.kind == .user && entry.name == "_www" && entry.flags.count == 2)
+        #expect(entry.kind == .group && entry.name == SiteAccounts.apacheGroup && entry.flags.count == 2)
+        let legacy = try AccessEntry(SiteAccounts.legacyWebServerReadEntry)
+        #expect(legacy.kind == .user && legacy.name == "_www" && legacy.permissions == entry.permissions)
         #expect(throws: (any Error).self) { try AccessEntry("user:_www deny read") }
         #expect(throws: (any Error).self) { try AccessEntry("user:_www allow fly") }
         #expect(throws: (any Error).self) { try AccessEntry("user:-x allow read") }

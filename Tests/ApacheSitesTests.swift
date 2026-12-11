@@ -223,7 +223,7 @@ struct ApacheSitesRendererTests {
         let order = ApacheModuleCatalog.loadOrder(fromConfig: (try? String(contentsOfFile: paths.originalConfig, encoding: .utf8)) ?? "")
         for model in ApacheSettings.ProcessingModel.allCases {
             settings.processingModel = model
-            try Data(ApacheConfigRenderer.render(settings, paths: paths, moduleOrder: order).utf8)
+            try Data(ApacheConfigRenderer.render(settings, paths: paths, moduleOrder: order, group: "_www").utf8)
                 .write(to: URL(fileURLWithPath: paths.mainConfig))
             try Data(ApacheConfigRenderer.renderDefaultSite(settings.defaultSite, paths: paths).utf8)
                 .write(to: URL(fileURLWithPath: paths.defaultSiteConfig))

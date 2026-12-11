@@ -87,6 +87,7 @@ final class ApacheModule: ServiceModule {
         try settings.validate()
         let paths = try paths(in: context)
         let manager = FileManager.default
+        try await context.helper.ensureApacheGroup()
         for site in [settings.defaultSite] + settings.enabledSites {
             let name = site.id == settings.defaultSite.id ? "the default website" : site.displayName
             guard site.isProxy || manager.fileExists(atPath: site.documentRoot) else {
@@ -109,14 +110,23 @@ final class ApacheModule: ServiceModule {
         var prepared = settings
         for site in [settings.defaultSite] + settings.enabledSites where site.usesIsolatedPHP && !site.isProxy {
             try await context.helper.createSiteAccount(site.phpAccount)
+            let name = site.id == settings.defaultSite.id ? "the default website" : site.displayName
             if site.phpPreparedFolder != site.documentRoot {
-                context.activity.add(displayName, "Giving \(site.id == settings.defaultSite.id ? "the default website" : site.displayName)'s PHP its own account (\(site.phpAccount)), which now owns \(site.documentRoot).")
-                try await context.helper.prepareSiteFolder(site.documentRoot, account: site.phpAccount, admin: NSUserName())
-                if site.id == prepared.defaultSite.id {
-                    prepared.defaultSite.phpPreparedFolder = site.documentRoot
-                } else if let index = prepared.sites.firstIndex(where: { $0.id == site.id }) {
-                    prepared.sites[index].phpPreparedFolder = site.documentRoot
-                }
+                context.activity.add(displayName, "Giving \(name)'s PHP its own account (\(site.phpAccount)), which now owns \(site.documentRoot).")
+            } else if site.phpFolderAccess < WebSite.currentFolderAccess {
+                // Folders handed over before 1.0 beta 3 let the user _www read them, which the
+                // shared PHP runs as. Done once; it hands the folder over again.
+                context.activity.add(displayName, "Letting only Apache, not other websites' shared PHP, read \(name)'s folder.")
+            } else {
+                continue
+            }
+            try await context.helper.prepareSiteFolder(site.documentRoot, account: site.phpAccount, admin: NSUserName())
+            if site.id == prepared.defaultSite.id {
+                prepared.defaultSite.phpPreparedFolder = site.documentRoot
+                prepared.defaultSite.phpFolderAccess = WebSite.currentFolderAccess
+            } else if let index = prepared.sites.firstIndex(where: { $0.id == site.id }) {
+                prepared.sites[index].phpPreparedFolder = site.documentRoot
+                prepared.sites[index].phpFolderAccess = WebSite.currentFolderAccess
             }
         }
         if prepared != settings { try update(prepared) }

@@ -141,7 +141,7 @@ struct ProxyWebsiteTests {
         settings.sites = [site]
         try settings.validate()
         let order = ApacheModuleCatalog.loadOrder(fromConfig: (try? String(contentsOfFile: testPaths.originalConfig, encoding: .utf8)) ?? "")
-        try Data(ApacheConfigRenderer.render(settings, paths: testPaths, moduleOrder: order).utf8).write(to: URL(fileURLWithPath: testPaths.mainConfig))
+        try Data(ApacheConfigRenderer.render(settings, paths: testPaths, moduleOrder: order, group: "_www").utf8).write(to: URL(fileURLWithPath: testPaths.mainConfig))
         try Data(ApacheConfigRenderer.renderDefaultSite(settings.defaultSite, paths: testPaths).utf8).write(to: URL(fileURLWithPath: testPaths.defaultSiteConfig))
         try FileManager.default.createDirectory(atPath: testPaths.sitesDirectory, withIntermediateDirectories: true)
         for (path, text) in ApacheConfigRenderer.siteFiles(settings, paths: testPaths) {

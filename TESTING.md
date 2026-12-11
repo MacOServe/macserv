@@ -11,6 +11,15 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Websites' own PHP kept from the shared PHP (MacServ 1.0.0 beta 3, added 2026-12-11)
+
+- [ ] Upgrade from beta 2 with a website on its own PHP account (such as WordPress) and one on the shared PHP: when MacServ opens, Activity says it's letting only Apache read the first website's folder; both websites still work, including images, uploads and plugin updates.
+- [ ] `ls -le` on that website's folder: the entry is for the `_ms…` Apache group, and no `user:_www` entry is left (on the folder and on files inside).
+- [ ] `ls -l "/Library/Application Support/MacServ/php/php/"`: the website's socket belongs to its account and the Apache group, mode `srw-rw----`; the shared `fpm.sock` is `_www`'s.
+- [ ] A PHP page on the shared-PHP website can't read a file in the other website's folder (`file_get_contents` fails), and can't connect to its socket (`stream_socket_client("unix://…sock")` is refused).
+- [ ] `ps -axo user,group,command | grep httpd`: the workers run as `_www` with the `_ms…` group.
+- [ ] A new website with its own PHP account works from scratch on a Mac that never had the Apache group.
+
 ### Sign-in email (MacServ 0.9.0 beta 6, added 2026-12-10)
 
 - [ ] **Sign-in › Email** with a real mail server (STARTTLS on 587, and TLS on 465 if you have one): **Send Test Email** arrives; a wrong password says why.
