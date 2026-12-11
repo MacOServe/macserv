@@ -54,7 +54,7 @@ struct MariaDBModelTests {
         settings.allowNetwork = true
         #expect(MariaDBConfigRenderer.render(settings, homebrewPrefix: "/opt/homebrew").contains("bind-address = *"))
         // PHP finds the same socket.
-        let pool = PHPConfigRenderer.fpmConfig(PHPVersionSettings(), paths: .standard(formula: "php", homebrewPrefix: "/opt/homebrew"))
+        let pool = PHPConfigRenderer.fpmConfig(PHPVersionSettings(), paths: .standard(formula: "php", homebrewPrefix: "/opt/homebrew"), account: "_www")
         #expect(pool.contains(#"php_value[mysqli.default_socket] = "\#(MariaDBPaths.socket)""#))
     }
 

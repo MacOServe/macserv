@@ -39,8 +39,9 @@ final class PHPModule: ServiceModule {
 
     var formulae: [String] { settings.versions.map(\.formula) }
 
-    static func label(for formula: String) -> String {
-        MSConstants.managedLabelPrefix + PHPVersionID.slug(formula) + labelSuffix
+    /// The shared PHP-FPM's job for a version, or a website account's.
+    static func label(for formula: String, account: String = PHPPaths.sharedAccount) -> String {
+        PHPPaths.jobLabel(formula: formula, account: account)
     }
 
     func paths(for formula: String, in context: ServiceContext) throws -> PHPPaths {
@@ -63,14 +64,20 @@ final class PHPModule: ServiceModule {
 
     // MARK: - ServiceModule
 
+    /// One job per account per version, each run by launchd as its account, never as root.
     func daemons(in context: ServiceContext) throws -> [DaemonSpec] {
-        try settings.versions.map { version in
+        let pools = sitePools()
+        return try settings.versions.flatMap { version -> [DaemonSpec] in
             let paths = try paths(for: version.formula, in: context)
-            return DaemonSpec(
-                label: Self.label(for: version.formula),
-                programArguments: [paths.phpFPM, "--nodaemonize", "--fpm-config", paths.fpmConfig],
-                environment: PHPConfigRenderer.environment(paths: paths)
-            )
+            let accounts = PHPConfigRenderer.accounts(sitePools: pools.filter { $0.formula == version.formula })
+            return accounts.map { account in
+                DaemonSpec(
+                    label: Self.label(for: version.formula, account: account),
+                    programArguments: [paths.phpFPM, "--nodaemonize", "--fpm-config", paths.fpmConfig(account: account)],
+                    userName: account, groupName: account,
+                    environment: PHPConfigRenderer.environment(paths: paths)
+                )
+            }
         }
     }
 
@@ -87,7 +94,10 @@ final class PHPModule: ServiceModule {
                 throw MacServError("\(title(for: version.formula, in: context)) isn't installed. Install it from the Versions pane.")
             }
             let pools = allPools.filter { $0.formula == version.formula }
-            files.append(ConfigFile(path: paths.fpmConfig, contents: Data(PHPConfigRenderer.fpmConfig(version, paths: paths, sitePools: pools).utf8)))
+            for account in PHPConfigRenderer.accounts(sitePools: pools) {
+                files.append(ConfigFile(path: paths.fpmConfig(account: account),
+                                        contents: Data(PHPConfigRenderer.fpmConfig(version, paths: paths, account: account).utf8)))
+            }
             files.append(ConfigFile(path: paths.extensionsIni, contents: Data(PHPConfigRenderer.extensionsIni(version).utf8)))
             checks.append((version, paths, pools))
         }
@@ -96,7 +106,16 @@ final class PHPModule: ServiceModule {
         let changed = try await ConfigTransaction.apply(files, store: HelperConfigStore(helper: context.helper)) {
             for (version, paths, pools) in toCheck { try await Self.check(version, paths: paths, pools: pools) }
         }
-        let removed = try await removeRetiredVersions(keeping: Set(settings.versions.map(\.formula)), in: context)
+        // Each account's folder for its socket and pid. The shared one can be looked into (so
+        // MacServ can see its socket); a website's only by its account and Apache (group _www).
+        for (_, paths, pools) in toCheck {
+            for account in PHPConfigRenderer.accounts(sitePools: pools) {
+                let shared = account == PHPPaths.sharedAccount
+                try await context.helper.createDirectory(paths.runDirectory(account: account), mode: shared ? 0o755 : 0o750,
+                                                         owner: account, group: "_www")
+            }
+        }
+        let removed = try await removeRetiredJobs(keeping: Set(try daemons(in: context).map(\.label)), in: context)
         return changed || removed
     }
 
@@ -112,23 +131,29 @@ final class PHPModule: ServiceModule {
         var testPaths = paths
         testPaths.directory = scratch
         testPaths.logsDirectory = scratch
-        try Data(PHPConfigRenderer.fpmConfig(version, paths: testPaths, sitePools: pools).utf8).write(to: URL(fileURLWithPath: testPaths.fpmConfig))
         try Data(PHPConfigRenderer.extensionsIni(version).utf8).write(to: URL(fileURLWithPath: testPaths.extensionsIni))
-
         var environment = ProcessInfo.processInfo.environment
         environment.merge(PHPConfigRenderer.environment(paths: testPaths)) { $1 }
-        let result = try await ProcessRunner.run(paths.phpFPM, ["-t", "--fpm-config", testPaths.fpmConfig], environment: environment)
-        // PHP reports extensions it can't load as warnings, which don't fail the test.
-        let output = result.combinedOutput.replacingOccurrences(of: scratch, with: paths.directory)
-        let failedExtension = output.contains("Unable to load dynamic library") || output.contains("Failed loading")
-        guard result.exitCode == 0, !failedExtension else {
-            throw MacServError("PHP-FPM rejected the configuration for \(PHPVersionID.title(version.formula, fullVersion: nil)):\n\(output.trimmingCharacters(in: .whitespacesAndNewlines))")
+
+        // Every account's configuration is the same apart from its pool's name and paths, so
+        // the shared one and one website's are checked.
+        for account in PHPConfigRenderer.accounts(sitePools: pools).prefix(2) {
+            try manager.createDirectory(atPath: testPaths.runDirectory(account: account), withIntermediateDirectories: true)
+            let config = testPaths.fpmConfig(account: account)
+            try Data(PHPConfigRenderer.fpmConfig(version, paths: testPaths, account: account).utf8).write(to: URL(fileURLWithPath: config))
+            let result = try await ProcessRunner.run(paths.phpFPM, ["-t", "--fpm-config", config], environment: environment)
+            // PHP reports extensions it can't load as warnings, which don't fail the test.
+            let output = result.combinedOutput.replacingOccurrences(of: scratch, with: paths.directory)
+            let failedExtension = output.contains("Unable to load dynamic library") || output.contains("Failed loading")
+            guard result.exitCode == 0, !failedExtension else {
+                throw MacServError("PHP-FPM rejected the configuration for \(PHPVersionID.title(version.formula, fullVersion: nil)):\n\(output.trimmingCharacters(in: .whitespacesAndNewlines))")
+            }
         }
     }
 
-    /// Stops and removes PHP-FPM jobs for versions no longer in the list.
-    private func removeRetiredVersions(keeping formulae: Set<String>, in context: ServiceContext) async throws -> Bool {
-        let wanted = Set(formulae.map(Self.label(for:)))
+    /// Stops and removes PHP-FPM jobs for versions no longer in the list, and for websites that
+    /// no longer have their own PHP.
+    private func removeRetiredJobs(keeping wanted: Set<String>, in context: ServiceContext) async throws -> Bool {
         let plists = (try? FileManager.default.contentsOfDirectory(atPath: MSConstants.launchDaemonsDirectory)) ?? []
         var removed = false
         for file in plists where file.hasPrefix(MSConstants.managedLabelPrefix + "php") && file.hasSuffix(Self.labelSuffix + ".plist") {
@@ -143,17 +168,30 @@ final class PHPModule: ServiceModule {
 
     var supportsGracefulReload: Bool { true }
 
-    /// SIGUSR2 makes PHP-FPM reload gracefully. Versions that aren't running yet (just added)
-    /// are started instead.
+    /// SIGUSR2 makes PHP-FPM reload gracefully. Jobs that aren't running yet (a version or a
+    /// website just added) are started instead, and jobs whose launchd definition changed are
+    /// started again from the new one: that's how a PHP-FPM that ran as root (before 1.1) moves
+    /// to running as its account.
     func reload(in context: ServiceContext) async throws {
         for spec in try daemons(in: context) {
-            if (try? await context.helper.daemonStatus(spec.label))?.state == .running {
+            let running = (try? await context.helper.daemonStatus(spec.label))?.state == .running
+            if running, Self.installedDefinitionMatches(spec) {
                 try await context.helper.signalDaemon(spec.label, signal: SIGUSR2)
+            } else if running {
+                try await context.helper.installDaemon(spec)
+                try await context.helper.restartDaemon(spec.label)
+                context.activity.add(displayName, "Started \(spec.label) again, as \(spec.userName ?? "root").")
             } else {
                 try await context.helper.installDaemon(spec)
                 try await context.helper.startDaemon(spec.label)
             }
         }
+    }
+
+    /// The job's installed plist is the one this spec makes (same program, account and so on).
+    nonisolated static func installedDefinitionMatches(_ spec: DaemonSpec) -> Bool {
+        guard let installed = NSDictionary(contentsOfFile: spec.plistPath) else { return false }
+        return installed.isEqual(to: spec.propertyList())
     }
 
     func conflicts(in context: ServiceContext, isRunning: Bool) async -> [ServiceConflict] {
@@ -184,10 +222,7 @@ final class PHPModule: ServiceModule {
     }
 
     func logFiles(in context: ServiceContext) -> [String] {
-        settings.versions.flatMap { version -> [String] in
-            guard let paths = try? paths(for: version.formula, in: context) else { return [] }
-            return [paths.errorLog, DaemonSpec.logPath(for: Self.label(for: version.formula))]
-        }
+        ((try? daemons(in: context)) ?? []).map(\.logPath)
     }
 
     func makeSettingsView(controller: ServiceController) -> AnyView {

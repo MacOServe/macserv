@@ -51,9 +51,25 @@ struct PHPPaths: Equatable, Sendable {
         )
     }
 
+    /// The PHP-FPM that runs as _www: websites without their own PHP account.
+    static let sharedAccount = "_www"
+
+    /// Where an account's PHP-FPM keeps its socket and pid: a folder that account owns, inside
+    /// the version's root-only folder.
+    static func runDirectory(formula: String, account: String) -> String {
+        "\(MSConstants.rootConfigDirectory)/php/\(PHPVersionID.slug(formula))/\(account)"
+    }
+
+    /// The launchd job of a version's PHP-FPM for an account: "com.macserv.service.php84-fpm"
+    /// for the shared one, "com.macserv.service.php84-ms1a2b3c4d-fpm" for a website's.
+    static func jobLabel(formula: String, account: String) -> String {
+        let owner = account == sharedAccount ? "" : "-" + account.dropFirst()
+        return MSConstants.managedLabelPrefix + PHPVersionID.slug(formula) + owner + "-fpm"
+    }
+
     /// Apache sends a website's .php requests here.
     static func socket(for formula: String) -> String {
-        "\(MSConstants.rootConfigDirectory)/php/\(PHPVersionID.slug(formula))/fpm.sock"
+        runDirectory(formula: formula, account: sharedAccount) + "/fpm.sock"
     }
 
     var slug: String { PHPVersionID.slug(formula) }
@@ -62,13 +78,19 @@ struct PHPPaths: Equatable, Sendable {
     var php: String { "\(optDirectory)/bin/php" }
     var pecl: String { "\(optDirectory)/bin/pecl" }
 
-    var fpmConfig: String { "\(directory)/php-fpm.conf" }
-    var socket: String { "\(directory)/fpm.sock" }
-    var pidFile: String { "\(directory)/php-fpm.pid" }
+    /// The shared (_www) PHP-FPM's configuration; each website account's is php-fpm-<account>.conf.
+    var fpmConfig: String { fpmConfig(account: Self.sharedAccount) }
+    func fpmConfig(account: String) -> String {
+        account == Self.sharedAccount ? "\(directory)/php-fpm.conf" : "\(directory)/php-fpm-\(account).conf"
+    }
+    func runDirectory(account: String) -> String { "\(directory)/\(account)" }
+    func socket(account: String) -> String { runDirectory(account: account) + "/fpm.sock" }
+    func pidFile(account: String) -> String { runDirectory(account: account) + "/php-fpm.pid" }
+    var socket: String { socket(account: Self.sharedAccount) }
     /// MacServ's own ini folder, scanned after Homebrew's conf.d (through PHP_INI_SCAN_DIR).
     var iniDirectory: String { "\(directory)/conf.d" }
     var extensionsIni: String { "\(iniDirectory)/macserv-extensions.ini" }
-    /// PHP-FPM's own log, which also collects PHP errors and warnings.
+    /// Before 1.1, the root PHP-FPM's own log. Each PHP-FPM now logs to its launchd job's log.
     var errorLog: String { "\(logsDirectory)/\(slug)-fpm.log" }
 }
 
@@ -189,12 +211,13 @@ struct PHPSitePool: Equatable, Sendable {
     let formula: String
     let account: String
 
-    var name: String { "site-" + String(account.dropFirst(3)) }
+    var name: String { Self.poolName(account: account) }
+    static func poolName(account: String) -> String { "site-" + String(account.dropFirst(3)) }
 }
 
 extension PHPPaths {
-    /// A website's own pool socket, next to its PHP version's shared one.
+    /// A website's own PHP-FPM socket, in its account's folder next to the shared one.
     static func siteSocket(formula: String, siteID: UUID) -> String {
-        "\(MSConstants.rootConfigDirectory)/php/\(PHPVersionID.slug(formula))/\(SiteAccounts.name(for: siteID)).sock"
+        runDirectory(formula: formula, account: SiteAccounts.name(for: siteID)) + "/fpm.sock"
     }
 }

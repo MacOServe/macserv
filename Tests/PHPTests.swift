@@ -11,7 +11,7 @@ struct PHPSettingsTests {
         #expect(PHPVersionID.slug("php@8.4") == "php84")
         #expect(PHPVersionID.title("php", fullVersion: "8.6.0") == "PHP 8.6 (current)")
         #expect(PHPVersionID.title("php@8.3", fullVersion: "8.3.37") == "PHP 8.3")
-        #expect(PHPPaths.socket(for: "php@8.4") == "/Library/Application Support/MacServ/php/php84/fpm.sock")
+        #expect(PHPPaths.socket(for: "php@8.4") == "/Library/Application Support/MacServ/php/php84/_www/fpm.sock")
         // Unix sockets have a 104-byte path limit.
         #expect(PHPPaths.socket(for: "php@10.10").utf8.count < 104)
     }
@@ -44,13 +44,15 @@ struct PHPSettingsTests {
         version.timezone = "Europe/London"
         version.extensions = ["redis", "xdebug"]
         let paths = PHPPaths.standard(formula: "php@8.4", homebrewPrefix: "/opt/homebrew")
-        let text = PHPConfigRenderer.fpmConfig(version, paths: paths)
-        #expect(text.contains(#"listen = "/Library/Application Support/MacServ/php/php84/fpm.sock""#))
-        #expect(text.contains("user = _www"))
+        let text = PHPConfigRenderer.fpmConfig(version, paths: paths, account: "_www")
+        #expect(text.contains(#"listen = "/Library/Application Support/MacServ/php/php84/_www/fpm.sock""#))
+        #expect(text.contains(#"pid = "/Library/Application Support/MacServ/php/php84/_www/php-fpm.pid""#))
+        // It runs as its account already: nothing only root could do.
+        #expect(!text.contains("user =") && !text.contains("group =") && !text.contains("listen.owner"))
         #expect(text.contains("php_value[memory_limit] = 512M"))
         #expect(text.contains("php_admin_flag[opcache.enable] = off"))
         #expect(text.contains(#"php_admin_value[date.timezone] = "Europe/London""#))
-        #expect(text.contains(#"error_log = "/Library/Logs/MacServ/php84-fpm.log""#))
+        #expect(text.contains("error_log = /dev/stderr"))
         let ini = PHPConfigRenderer.extensionsIni(version)
         #expect(ini.contains("\nextension=redis\n"))
         #expect(ini.contains("\nzend_extension=xdebug\n"))
@@ -75,7 +77,7 @@ struct PHPSettingsTests {
         #expect(site.requiredModules(processingModel: .event).isSuperset(of: ["proxy", "proxy_fcgi"]))
         let paths = ApachePaths.homebrew(prefix: "/opt/homebrew")
         let text = ApacheConfigRenderer.renderSite(site, paths: paths)
-        #expect(text.contains(#"SetHandler "proxy:unix:/Library/Application Support/MacServ/php/php84/fpm.sock|fcgi://localhost""#))
+        #expect(text.contains(#"SetHandler "proxy:unix:/Library/Application Support/MacServ/php/php84/_www/fpm.sock|fcgi://localhost""#))
 
         site.phpVersion = "php@8.4 evil"
         #expect(throws: MacServError.self) { try site.validate(userNames: []) }
@@ -93,7 +95,8 @@ struct PHPSettingsTests {
         var version = PHPVersionSettings()
         version.displayErrors = true
         version.opcache = false
-        try Data(PHPConfigRenderer.fpmConfig(version, paths: paths).utf8).write(to: URL(fileURLWithPath: paths.fpmConfig))
+        try FileManager.default.createDirectory(atPath: paths.runDirectory(account: "_www"), withIntermediateDirectories: true)
+        try Data(PHPConfigRenderer.fpmConfig(version, paths: paths, account: "_www").utf8).write(to: URL(fileURLWithPath: paths.fpmConfig))
         try Data(PHPConfigRenderer.extensionsIni(version).utf8).write(to: URL(fileURLWithPath: paths.extensionsIni))
 
         let process = Process()

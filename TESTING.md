@@ -11,6 +11,15 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### PHP without root (branch 1.1, added 2026-12-11)
+
+- [ ] Upgrade from a 1.0 install with PHP running, a website using the shared PHP and one with its own PHP account: when 1.1 opens, Activity says the PHP-FPM jobs were started again; `ps -axo user,command | grep php-fpm` shows no root php-fpm, one master as `_www` and one as the website's account; both websites run PHP.
+- [ ] Web › PHP › Logs shows each PHP-FPM's log, and a PHP warning (such as `trigger_error`) appears there.
+- [ ] Add a website with its own PHP account: its job (`com.macserv.service.<version>-ms…-fpm`) appears and its PHP works. Remove the website: the job goes.
+- [ ] Add and remove a PHP version: its jobs come and go. Stop and Start PHP: all of them stop and start.
+- [ ] WordPress (its own account) can upload media and update plugins.
+- [ ] `ls -l "/Library/Application Support/MacServ/php/php/"`: `_www` and each `_ms…` folder belong to their account with the group `_www`; the sockets inside are mode 0660.
+
 ### Move to another Mac (branch 1.1, added 2026-12-11)
 
 Needs two Macs (or a spare user account and a fresh Mac/VM for the import side), with MacServ set up on both.
