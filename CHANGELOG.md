@@ -22,6 +22,8 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 
 ## Unreleased
 
+## 1.0.0-beta.3 (2026-12-11)
+
 - **Security: websites with their own PHP account are now kept apart from the shared PHP.** PHP on a website using the shared PHP could read the files of a website whose PHP runs as its own account (such as WordPress's database password), and run PHP as that account through its PHP-FPM socket, because both were open to `_www`, which the shared PHP runs as. Now only Apache can read those folders and use those sockets. MacServ updates existing websites by itself when it first opens; it hands each such folder to its account again, as when the website was set up.
 
 ## 1.0.0-beta.2 (2026-12-10)
