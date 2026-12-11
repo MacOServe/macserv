@@ -15,7 +15,10 @@ struct ApachePaths: Sendable, Equatable {
     var htpasswd: String { serverRoot + "/bin/htpasswd" }
     var modulesDirectory: String { serverRoot + "/lib/httpd/modules" }
     var mainConfig: String { configDirectory + "/httpd.conf" }
-    var pidFile: String { configDirectory + "/httpd.pid" }
+    /// Apache's own runtime files (pid, locks, the TLS session cache). Belongs to _www, which
+    /// Apache runs as.
+    var runDirectory: String { configDirectory + "/run" }
+    var pidFile: String { runDirectory + "/httpd.pid" }
     /// One generated file per website.
     var sitesDirectory: String { configDirectory + "/sites" }
     /// The default website's settings, included from httpd.conf.
@@ -68,7 +71,7 @@ enum ApacheConfigRenderer {
         add("# Put your own directives in \(paths.customDirectory)/*.conf instead.")
         add()
         add("ServerRoot \(quote(paths.serverRoot))")
-        add("DefaultRuntimeDir \(quote(paths.configDirectory))")
+        add("DefaultRuntimeDir \(quote(paths.runDirectory))")
         add("PidFile \(quote(paths.pidFile))")
         add()
         for directive in listenDirectives(settings) { add("Listen \(directive)") }
@@ -81,8 +84,13 @@ enum ApacheConfigRenderer {
         }
         add()
 
-        add("User _www")
-        add("Group _www")
+        if needsRoot(settings) {
+            // launchd starts it as root (see needsRoot); its processes switch to _www.
+            add("User _www")
+            add("Group _www")
+        } else {
+            add("# launchd starts Apache as _www, so it never has root's rights.")
+        }
         add("ServerName \(settings.serverName)")
         if !settings.serverAdmin.isEmpty { add("ServerAdmin \(settings.serverAdmin)") }
         add("ServerTokens \(settings.hideServerVersion ? "Prod" : "Full")")
@@ -199,6 +207,31 @@ enum ApacheConfigRenderer {
         add("IncludeOptional \(quote(paths.sitesDirectory + "/*.conf"))")
         add("IncludeOptional \(quote(paths.customDirectory + "/*.conf"))")
         return out.joined(separator: "\n") + "\n"
+    }
+
+    /// Apache runs as _www unless it must listen on one of this Mac's addresses on a port below
+    /// 1024: macOS lets any account use those ports on every address, but only root on one.
+    /// Returns those Listen directives (empty when it can run as _www).
+    static func rootListens(_ settings: ApacheSettings) -> [String] {
+        listenDirectives(settings).filter { directive in
+            let target = directive.split(separator: " ").first.map(String.init) ?? directive
+            guard let colon = target.lastIndex(of: ":"), let port = Int(target[target.index(after: colon)...]) else { return false }
+            let address = target[..<colon]
+            return port < 1024 && !["", "*", "0.0.0.0", "[::]"].contains(address)
+        }
+    }
+
+    static func needsRoot(_ settings: ApacheSettings) -> Bool { !rootListens(settings).isEmpty }
+
+    /// Every log file Apache itself writes (its job's own log aside).
+    static func logFiles(_ settings: ApacheSettings, paths: ApachePaths) -> [String] {
+        var files = [paths.errorLog, paths.accessLog]
+        for site in [settings.defaultSite] + settings.enabledSites {
+            if site.errorLog { files.append(paths.siteErrorLog(site)) }
+            if site.accessLog { files.append(paths.siteAccessLog(site)) }
+        }
+        var seen = Set<String>()
+        return files.filter { seen.insert($0).inserted }
     }
 
     /// Listen directives for General's ports plus every enabled website's, without duplicates.

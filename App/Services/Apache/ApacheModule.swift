@@ -76,10 +76,26 @@ final class ApacheModule: ServiceModule {
 
     // MARK: - ServiceModule
 
+    /// Apache runs as _www, with the group that may read certificates' private keys, so nothing
+    /// from Homebrew (which your own account can change) gets root's rights. macOS lets any
+    /// account listen on ports below 1024 on every address; only a website on one address and
+    /// such a port needs root, and then Apache starts as root and its processes switch to _www.
     func daemons(in context: ServiceContext) throws -> [DaemonSpec] {
         let paths = try paths(in: context)
-        // Runs as root so it can use port 80; Apache's own processes switch to _www.
-        return [DaemonSpec(label: label, programArguments: [paths.httpd, "-D", "FOREGROUND", "-f", paths.mainConfig])]
+        var spec = DaemonSpec(label: label, programArguments: [paths.httpd, "-D", "FOREGROUND", "-f", paths.mainConfig])
+        if !ApacheConfigRenderer.needsRoot(settings) {
+            spec.userName = "_www"
+            spec.groupName = CertificatePaths.keyGroup
+            spec.logFiles = ApacheConfigRenderer.logFiles(settings, paths: paths)
+        }
+        return [spec]
+    }
+
+    /// Why Apache runs as root, if it does.
+    var rootReason: String? {
+        let listens = ApacheConfigRenderer.rootListens(settings)
+        guard !listens.isEmpty else { return nil }
+        return "Apache runs as root because it listens on one address on a port below 1024 (\(listens.joined(separator: ", "))), which macOS only allows root to do. Listen on every address to run it as _www."
     }
 
     func applyConfiguration(in context: ServiceContext) async throws -> Bool {
@@ -123,6 +139,15 @@ final class ApacheModule: ServiceModule {
 
         if ApacheConfigRenderer.needsFallbackCertificate(settings) {
             try await context.certificates.ensureFallback(serverName: settings.serverName)
+        }
+        // Apache's runtime folder, and its group, which may read the private keys it uses (keys
+        // made before 1.1 were root's alone).
+        try await context.helper.createDirectory(paths.runDirectory, mode: 0o755, owner: "_www", group: "_www")
+        try await context.certificates.ensureKeyGroup()
+        var keys = settings.httpsSites.compactMap { $0.certificateID.map(CertificatePaths.key) }
+        if ApacheConfigRenderer.needsFallbackCertificate(settings) { keys.append(CertificatePaths.fallbackKey) }
+        for key in Set(keys) where manager.fileExists(atPath: key) {
+            try await context.helper.shareKey(key, group: CertificatePaths.keyGroup)
         }
         let available = Set(ApacheModuleCatalog.available(inDirectory: paths.modulesDirectory))
         if let missing = settings.effectiveModules.subtracting(available).sorted().first {
@@ -203,8 +228,20 @@ final class ApacheModule: ServiceModule {
     var supportsGracefulReload: Bool { true }
 
     /// SIGUSR1 = Apache's graceful restart: re-read the configuration, let current requests finish.
+    /// The job is installed again first, so log files of websites just added exist for _www. If
+    /// its launchd definition changed (it ran as root before 1.1, or now has to), it's started
+    /// again from the new one instead.
     func reload(in context: ServiceContext) async throws {
-        try await context.helper.signalDaemon(label, signal: SIGUSR1)
+        for spec in try daemons(in: context) {
+            let matches = PHPModule.installedDefinitionMatches(spec)
+            try await context.helper.installDaemon(spec)
+            if matches {
+                try await context.helper.signalDaemon(spec.label, signal: SIGUSR1)
+            } else {
+                try await context.helper.restartDaemon(spec.label)
+                context.activity.add(displayName, rootReason ?? "Started Apache again, as \(spec.userName ?? "root").")
+            }
+        }
     }
 
     func conflicts(in context: ServiceContext, isRunning: Bool) async -> [ServiceConflict] {
@@ -310,12 +347,7 @@ final class ApacheModule: ServiceModule {
 
     func logFiles(in context: ServiceContext) -> [String] {
         guard let paths = try? paths(in: context) else { return [] }
-        var files = [paths.errorLog, paths.accessLog, DaemonSpec.logPath(for: label)]
-        for site in settings.enabledSites {
-            if site.errorLog { files.append(paths.siteErrorLog(site)) }
-            if site.accessLog { files.append(paths.siteAccessLog(site)) }
-        }
-        return files
+        return ApacheConfigRenderer.logFiles(settings, paths: paths) + [DaemonSpec.logPath(for: label)]
     }
 
     /// HTTPS addresses come first; HTTP ones are left out where they only redirect to HTTPS.

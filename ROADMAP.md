@@ -29,7 +29,7 @@ The aim of 1.1 is a server a small office can rely on, run by someone who isn't 
 **Accounts and security**
 
 - **Use your organisation's accounts.** Sign-in checks passwords against Active Directory or another LDAP directory (Authelia's LDAP backend), so people use the accounts they already have, with groups from the directory deciding who may use what. Sign-in also becomes an OpenID Connect provider, so apps that support it (Nextcloud, Forgejo, Immich, Paperless-ngx, Docmost, Outline and others) log people in through Sign-in rather than keeping passwords of their own. SAML: Authelia doesn't do SAML, and most apps MacServ offers speak OpenID Connect; where an organisation already has a SAML identity provider (Entra ID, AD FS, Okta), apps can usually use it directly. Revisit if people need MacServ itself to be a SAML provider.
-- **Nothing from Homebrew runs as root** (PHP-FPM done on the 1.1 branch; Apache to do). Apache runs as `_www` (macOS lets any account listen on ports 80 and 443 when listening on every address), and PHP-FPM runs one pool per account, as that account. The helper itself stays root, because creating accounts, installing launchd jobs and changing system settings need it; it only ever runs macOS's own tools.
+- **Nothing from Homebrew runs as root** (done on the 1.1 branch; Apache still needs root to listen on one address on ports below 1024). Apache runs as `_www` (macOS lets any account listen on ports 80 and 443 when listening on every address), and PHP-FPM runs one pool per account, as that account. The helper itself stays root, because creating accounts, installing launchd jobs and changing system settings need it; it only ever runs macOS's own tools.
 
 **New services**
 

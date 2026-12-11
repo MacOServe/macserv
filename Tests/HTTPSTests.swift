@@ -109,7 +109,8 @@ struct LegoScriptTests {
         #expect(result.output.contains("MACSERV-RESULT ok"), "\(result.output)")
         let first = try String(contentsOfFile: "\(folder)/cert.pem", encoding: .utf8)
         let mode = try FileManager.default.attributesOfItem(atPath: "\(folder)/key.pem")[.posixPermissions] as? Int
-        #expect(mode == 0o600)
+        #expect(mode == 0o600)   // the key group doesn't exist here, so it stays owner-only
+        #expect(try String(contentsOfFile: script, encoding: .utf8).contains(CertificatePaths.keyGroup))
         let calls = try String(contentsOfFile: "\(folder)/calls", encoding: .utf8)
         #expect(calls.contains("--server letsencrypt-staging"))
         #expect(calls.contains("--domains www.example.com --domains example.com"))
@@ -236,7 +237,7 @@ struct ApacheHTTPSTests {
     func installedApacheAcceptsHTTPS() throws {
         let folder = try scratchFolder()
         defer { try? FileManager.default.removeItem(atPath: folder) }
-        for sub in ["www", "a", "certificates/fallback"] {
+        for sub in ["www", "a", "certificates/fallback", "run"] {
             try FileManager.default.createDirectory(atPath: "\(folder)/\(sub)", withIntermediateDirectories: true)
         }
         var testPaths = paths

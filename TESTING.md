@@ -11,6 +11,17 @@ For "on a fresh Mac" items, `sudo sh scripts/reset-this-mac.sh` resets a develop
 
 ## To test
 
+### Apache without root (branch 1.1, added 2026-12-11)
+
+- [ ] Upgrade from a 1.0 install with Apache running, HTTPS websites (one Let's Encrypt, one self-signed or imported) and a PHP website: when 1.1 opens, Activity says Apache was started again as `_www`; `ps -axo user,command | grep httpd` shows no root httpd; every website, HTTPS and PHP still work.
+- [ ] `ls -l "/Library/Application Support/MacServ/certificates/"*/key.pem`: each key used by a website is `root` with the `_ms…` key group, mode 640 (keys of certificates no website uses stay 600).
+- [ ] As a website's own PHP account and as the shared PHP (a PHP page that tries `file_get_contents` on a `key.pem`): it can't read it.
+- [ ] Let's Encrypt **Renew Now** (forced, or a new certificate): the new `key.pem` is 640 with the key group, and Apache picks it up.
+- [ ] `/Library/Logs/MacServ/apache-*.log` belong to `_www` (group admin); add a website with logging on and its log appears and fills.
+- [ ] Give a website a specific address on port 80: General shows the orange note, Save restarts Apache as root (Activity says why), and it serves on that address. Change it back to every address: Apache runs as `_www` again.
+- [ ] Graceful restart still works (Save with Apache running: no dropped requests, `ps` shows the same main process).
+- [ ] WebDAV, the server cache, realms with web users, proxy websites (apps), sign-in and the dashboard all still work.
+
 ### PHP without root (branch 1.1, added 2026-12-11)
 
 - [ ] Upgrade from a 1.0 install with PHP running, a website using the shared PHP and one with its own PHP account: when 1.1 opens, Activity says the PHP-FPM jobs were started again; `ps -axo user,command | grep php-fpm` shows no root php-fpm, one master as `_www` and one as the website's account; both websites run PHP.

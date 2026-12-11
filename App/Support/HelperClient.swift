@@ -348,6 +348,11 @@ final class HelperClient {
         try await callVoid { $0.setGroupMembers(name: name, membersJSON: data, reply: $1) }
     }
 
+    /// Lets `group` (the web server's) read a certificate's private key.
+    func shareKey(_ path: String, group: String) async throws {
+        try await callVoid { $0.shareKey(path: path, group: group, reply: $1) }
+    }
+
     func writeFile(_ path: String, contents: Data, mode: Int = 0o644, group: String? = nil) async throws {
         try await callVoid { $0.writeFile(path: path, contents: contents, mode: mode, group: group, reply: $1) }
     }

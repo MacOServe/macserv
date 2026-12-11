@@ -114,6 +114,7 @@ struct ApacheConfigRendererTests {
         var testPaths = ApachePaths.homebrew(prefix: "/opt/homebrew")
         testPaths.configDirectory = directory
         testPaths.logsDirectory = directory
+        try FileManager.default.createDirectory(atPath: testPaths.runDirectory, withIntermediateDirectories: true)
         let available = ApacheModuleCatalog.available(inDirectory: testPaths.modulesDirectory)
         let order = ApacheModuleCatalog.loadOrder(
             fromConfig: (try? String(contentsOfFile: testPaths.originalConfig, encoding: .utf8)) ?? ""

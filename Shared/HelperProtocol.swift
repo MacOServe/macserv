@@ -43,6 +43,10 @@ import Foundation
     /// Writes a root-owned file under `PathPolicy.writableRoots`. `group` (for example "_www")
     /// lets a service read a file that shouldn't be world-readable; nil means wheel.
     func writeFile(path: String, contents: Data, mode: Int, group: String?, reply: @escaping @Sendable (String?) -> Void)
+    /// Lets the web server's group read a certificate's private key: root-owned, mode 640, the
+    /// group one of MacServ's own hidden accounts. Only `<certificates>/<folder>/key.pem`, and
+    /// only a file the helper could have written (root's, ordinary, one link). (Protocol 21 on.)
+    func shareKey(path: String, group: String, reply: @escaping @Sendable (String?) -> Void)
     /// Creates (or fixes the ownership of) a folder under `PathPolicy.writableRoots`, owned by
     /// `owner`:`group` (nil means root:wheel), for services that need to write their own files.
     func createDirectory(path: String, mode: Int, owner: String?, group: String?, reply: @escaping @Sendable (String?) -> Void)

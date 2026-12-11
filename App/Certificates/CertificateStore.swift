@@ -305,6 +305,7 @@ final class CertificateStore {
     /// lego's hidden account, and the folder for Let's Encrypt's checks, which it writes to.
     private func prepareLegoAccount() async throws {
         if getpwnam(CertificatePaths.legoAccount) == nil { try await helper.createSiteAccount(CertificatePaths.legoAccount) }
+        try await ensureKeyGroup()
         try await helper.createDirectory(CertificatePaths.acmeChallengeDirectory, mode: 0o755, owner: CertificatePaths.legoAccount)
     }
 
@@ -442,9 +443,16 @@ final class CertificateStore {
         if let index = certificates.firstIndex(where: { $0.id == certificate.id }) { certificates[index] = certificate }
     }
 
-    /// Private keys: root only.
+    /// Private keys: root's, readable by Apache's group only (CertificatePaths.keyGroup).
     private func install(keyFrom path: String, to destination: String) async throws {
-        try await helper.writeFile(destination, contents: try Data(contentsOf: URL(fileURLWithPath: path)), mode: 0o600)
+        try await ensureKeyGroup()
+        try await helper.writeFile(destination, contents: try Data(contentsOf: URL(fileURLWithPath: path)), mode: 0o640,
+                                   group: CertificatePaths.keyGroup)
+    }
+
+    /// The hidden account whose group may read private keys (Apache's).
+    func ensureKeyGroup() async throws {
+        if getgrnam(CertificatePaths.keyGroup) == nil { try await helper.createSiteAccount(CertificatePaths.keyGroup) }
     }
 
     private func install(certificateFrom path: String, to destination: String) async throws {

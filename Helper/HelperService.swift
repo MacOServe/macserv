@@ -30,6 +30,7 @@ final class HelperService: NSObject, MacServHelperProtocol {
                 try Self.checkRootOwned(program)
             }
             try Self.prepareLogFile(at: spec.logPath, owner: spec.userName)
+            for path in spec.logFiles ?? [] { try Self.prepareLogFile(at: path, owner: spec.userName) }
             try SafeFiles.writeFile(spec.plistData(), to: spec.plistPath, mode: 0o644)
         })
     }
@@ -134,6 +135,27 @@ final class HelperService: NSObject, MacServHelperProtocol {
             let groupID = try group.map(Self.groupID) ?? 0
             // Only in folders no other account can change, so nothing can be swapped in underneath.
             try SafeFiles.writeFile(contents, to: path, mode: mode_t(mode), group: groupID, create: true)
+        })
+    }
+
+    func shareKey(path: String, group: String, reply: @escaping @Sendable (String?) -> Void) {
+        reply(Self.perform {
+            guard PathPolicy.isCertificateKey(path) else { throw MacServError("“\(path)” isn't a certificate's key.") }
+            // Only MacServ's own hidden accounts' groups: not _www, which websites' PHP shares.
+            try SiteAccounts.validate(name: group)
+            let groupID = try Self.groupID(group)
+            let parent = try SafeFiles.openRootOnlyParent(path)
+            defer { close(parent) }
+            let fd = openat(parent, (path as NSString).lastPathComponent, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { throw MacServError("Couldn't open “\(path)”: \(String(cString: strerror(errno)))") }
+            defer { close(fd) }
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == 0, info.st_nlink == 1 else {
+                throw MacServError("“\(path)” isn't a key MacServ wrote.")
+            }
+            guard fchown(fd, 0, groupID) == 0, fchmod(fd, 0o640) == 0 else {
+                throw MacServError("Couldn't let the web server read “\(path)”.")
+            }
         })
     }
 

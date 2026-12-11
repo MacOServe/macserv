@@ -87,6 +87,30 @@ struct DaemonSpecTests {
 }
 
 struct PathPolicyTests {
+    @Test(arguments: [
+        "/etc/passwd.log",
+        "/Library/Logs/MacServ/../x.log",
+        "/Library/Logs/MacServ/sub/x.log",
+        "/Library/Logs/MacServ/x.txt",
+        "/Library/Logs/MacServ/.hidden.log",
+        "relative.log",
+    ])
+    func rejectsOtherLogFiles(path: String) {
+        var spec = DaemonSpec(label: "com.macserv.service.web", programArguments: ["/opt/homebrew/opt/httpd/bin/httpd"])
+        spec.logFiles = [path]
+        #expect(throws: MacServError.self) { try spec.validate() }
+    }
+
+    @Test func onlyCertificateKeysAreShared() {
+        let root = MSConstants.rootConfigDirectory + "/certificates"
+        #expect(PathPolicy.isCertificateKey("\(root)/fallback/key.pem"))
+        #expect(PathPolicy.isCertificateKey("\(root)/3B9E2F71-6C4D-4A85-B0E7-91D2C5A8F346/key.pem"))
+        for path in ["\(root)/fallback/cert.pem", "\(root)/../apache/key.pem", "\(root)/a/b/key.pem",
+                     "\(root)/key.pem", "/etc/key.pem", "\(root)/./key.pem", "\(root)/x/key.pem/"] {
+            #expect(!PathPolicy.isCertificateKey(path), "\(path)")
+        }
+    }
+
     @Test func onlyServiceAccountsGetFiles() throws {
         for name in ["_www", "_mysql", "_postgres", "_ms1a2b3c4d"] {
             try PathPolicy.checkOwner(name)

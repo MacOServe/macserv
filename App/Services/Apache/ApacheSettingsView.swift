@@ -145,8 +145,16 @@ private struct ApacheGeneralPane: View {
             } header: {
                 Text("Listen")
             } footer: {
-                Text("Leave the address empty to accept connections on every network address of this Mac. Port 80 is the standard web port.")
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Leave the address empty to accept connections on every network address of this Mac. Port 80 is the standard web port.")
+                        .foregroundStyle(.secondary)
+                    let rootListens = ApacheConfigRenderer.rootListens(draft)
+                    if !rootListens.isEmpty {
+                        Label("Apache will run as root: macOS only lets root listen on one address on a port below 1024 (\(rootListens.joined(separator: ", "))). Listen on every address to run it as the _www account.",
+                              systemImage: "exclamationmark.shield")
+                            .foregroundStyle(.orange)
+                    }
+                }
             }
 
             Section {

@@ -57,6 +57,7 @@ struct CachingTests {
         var testPaths = paths
         testPaths.configDirectory = folder
         testPaths.logsDirectory = folder
+        try FileManager.default.createDirectory(atPath: testPaths.runDirectory, withIntermediateDirectories: true)
         var settings = ApacheSettings()
         settings.defaultSite.documentRoot = folder + "/www"
         settings.defaultSite.useServerCache = false

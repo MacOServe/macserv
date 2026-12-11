@@ -37,6 +37,15 @@ enum PathPolicy {
 
     /// Throws unless the helper may make `name` the group of something: a service's own group,
     /// or `admin` (administrators, who can read MacServ's scripts and backups).
+    /// A certificate's private key, as MacServ keeps them: `<certificates>/<folder>/key.pem`,
+    /// the folder being a certificate's ID or "fallback".
+    static func isCertificateKey(_ path: String) -> Bool {
+        let prefix = MSConstants.rootConfigDirectory + "/certificates/"
+        guard isCleanAbsolutePath(path), path.hasPrefix(prefix), path.hasSuffix("/key.pem") else { return false }
+        let folder = path.dropFirst(prefix.count).dropLast("/key.pem".count)
+        return folder.range(of: "^[A-Za-z0-9-]{1,64}$", options: .regularExpression) != nil
+    }
+
     static func checkGroup(_ name: String) throws {
         guard isServiceAccount(name) || name == "admin" else { throw MacServError("The helper doesn't give files to the group “\(name)”.") }
     }

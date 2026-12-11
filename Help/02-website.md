@@ -16,3 +16,4 @@ Web serves websites from folders on this Mac.
 
 - Other computers reach the site at this Mac's address (shown at the top of Overview).
 - To test a domain name before it's on the internet, add it to /etc/hosts on the computer you're testing from.
+- Leave a website's address empty so it answers on every address. Apache then runs as the `_www` account, not as root. Choosing one address on port 80 or 443 makes it run as root, because macOS only lets root do that.

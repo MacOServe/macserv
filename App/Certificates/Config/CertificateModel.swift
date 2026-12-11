@@ -86,6 +86,9 @@ enum CertificatePaths {
     /// checks, and nothing else. (lego is Homebrew's, which your account can change, so it never
     /// runs as root.)
     static let legoAccount = SiteAccounts.name(for: UUID(uuidString: "1E6A0C3B-9D24-4B71-8F5E-2C7A9D3E6B10")!)
+    /// The group that may read private keys: Apache's, which runs as _www with this group (since
+    /// 1.1). Not _www itself, which websites' shared PHP runs as. A hidden account of MacServ's.
+    static let keyGroup = SiteAccounts.name(for: UUID(uuidString: "3B9E2F71-6C4D-4A85-B0E7-91D2C5A8F346")!)
     static func legoData(_ id: UUID) -> String { folder(id) + "/acme" }
     /// The DNS provider's secrets, root's but readable by lego's account only.
     static func dnsFolder(_ id: UUID) -> String { folder(id) + "/dns" }
@@ -254,7 +257,9 @@ enum LegoScript {
                     return 1
                 fi
                 # Read as lego's account, written by root: new files, then renamed into place.
-                as_account /bin/cat "$key" > "$DIR/key.pem.new" && /bin/chmod 600 "$DIR/key.pem.new" || return 1
+                # Readable by Apache's group only (root's alone if that group is missing).
+                as_account /bin/cat "$key" > "$DIR/key.pem.new" || return 1
+                { /usr/bin/chgrp \(quote(CertificatePaths.keyGroup)) "$DIR/key.pem.new" && /bin/chmod 640 "$DIR/key.pem.new"; } || /bin/chmod 600 "$DIR/key.pem.new" || return 1
                 as_account /bin/cat "$crt" > "$DIR/cert.pem.new" && /bin/chmod 644 "$DIR/cert.pem.new" || return 1
                 /bin/mv -f "$DIR/key.pem.new" "$DIR/key.pem" && /bin/mv -f "$DIR/cert.pem.new" "$DIR/cert.pem" || return 1
                 echo "Installed the new certificate."

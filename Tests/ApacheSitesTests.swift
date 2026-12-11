@@ -183,7 +183,7 @@ struct ApacheSitesRendererTests {
     @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: "/opt/homebrew/opt/httpd/bin/httpd")))
     func installedApacheAcceptsSites() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("macserv-sites-\(UUID().uuidString)").path
-        for folder in ["www", "a", "b", "images"] {
+        for folder in ["www", "a", "b", "images", "run"] {
             try FileManager.default.createDirectory(atPath: "\(directory)/\(folder)", withIntermediateDirectories: true)
         }
         var paths = ApachePaths.homebrew(prefix: "/opt/homebrew")
@@ -306,5 +306,60 @@ struct AddressEditTests {
         #expect(settings.websiteID(for: URL(string: "http://other.example/")!) == settings.defaultSite.id)
         #expect(settings.websiteID(for: URL(string: "http://localhost/")!) == settings.defaultSite.id)
         #expect(settings.websiteID(for: URL(string: "https://localhost/")!) == settings.defaultSite.id)
+    }
+}
+
+/// Apache runs as _www unless a specific address needs a port only root may bind there.
+struct ApacheWithoutRootTests {
+    @Test func runsAsWwwOnEveryAddress() {
+        var settings = ApacheSettings()
+        settings.listen = [.init(port: 80), .init(address: "127.0.0.1", port: 8080)]
+        settings.sites = [site("a.example.com"), site("b.example.com", port: 8081, address: "192.168.1.10")]
+        #expect(ApacheConfigRenderer.rootListens(settings).isEmpty)
+        #expect(!ApacheConfigRenderer.needsRoot(settings))
+        let text = ApacheConfigRenderer.render(settings, paths: .homebrew(prefix: "/opt/homebrew"), moduleOrder: [])
+        #expect(!text.contains("\nUser _www"))
+        #expect(text.contains("DefaultRuntimeDir"))
+    }
+
+    @Test func specificAddressOnLowPortNeedsRoot() {
+        var settings = ApacheSettings()
+        settings.listen = [.init(port: 8080)]
+        settings.sites = [site("a.example.com", address: "192.168.1.10")]
+        #expect(ApacheConfigRenderer.rootListens(settings) == ["192.168.1.10:80"])
+        let text = ApacheConfigRenderer.render(settings, paths: .homebrew(prefix: "/opt/homebrew"), moduleOrder: [])
+        #expect(text.contains("User _www"))
+        #expect(text.contains("Group _www"))
+
+        settings.listen = [.init(address: "::1", port: 443)]
+        settings.sites = []
+        #expect(ApacheConfigRenderer.rootListens(settings) == ["[::1]:443"])
+    }
+
+    @Test func specificAddressCoveredByEveryAddressDoesNot() {
+        // Listen 80 on every address makes 192.168.1.10:80 redundant, so it isn't bound on its own.
+        var settings = ApacheSettings()
+        settings.listen = [.init(port: 80)]
+        settings.sites = [site("a.example.com", address: "192.168.1.10")]
+        #expect(ApacheConfigRenderer.rootListens(settings).isEmpty)
+    }
+
+    @Test func logFilesAreMacServLogs() throws {
+        var settings = ApacheSettings()
+        var quiet = site("quiet.example.com")
+        quiet.accessLog = false
+        quiet.errorLog = false
+        settings.sites = [site("a.example.com"), quiet]
+        let paths = ApachePaths.homebrew(prefix: "/opt/homebrew")
+        let files = ApacheConfigRenderer.logFiles(settings, paths: paths)
+        #expect(files.contains(paths.errorLog))
+        #expect(files.contains(paths.siteAccessLog(settings.sites[0])))
+        #expect(!files.contains(paths.siteAccessLog(quiet)))
+        #expect(Set(files).count == files.count)
+        // The helper accepts every one of them.
+        var spec = DaemonSpec(label: "com.macserv.service.web", programArguments: ["/opt/homebrew/opt/httpd/bin/httpd"])
+        spec.userName = "_www"
+        spec.logFiles = files
+        try spec.validate()
     }
 }

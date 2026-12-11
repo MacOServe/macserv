@@ -17,6 +17,9 @@ struct DaemonSpec: Codable, Sendable, Equatable {
     var calendarInterval: [String: Int]? = nil
     /// Runs the job every this many seconds (launchd's StartInterval).
     var startInterval: Int? = nil
+    /// Other log files the job writes itself (Apache's), in MacServ's logs folder. The helper
+    /// makes them for the job's account, as it does the job's own log. (Protocol 21 on.)
+    var logFiles: [String]? = nil
 
     static let calendarRanges: [String: ClosedRange<Int>] = [
         "Minute": 0...59, "Hour": 0...23, "Day": 1...31, "Weekday": 0...7, "Month": 1...12,
@@ -40,6 +43,16 @@ struct DaemonSpec: Codable, Sendable, Equatable {
     var plistPath: String { Self.plistPath(for: label) }
     var logPath: String { Self.logPath(for: label) }
 
+    /// A log file directly in MacServ's logs folder, with a plain name ending in .log.
+    static func validate(logFile path: String) throws {
+        let name = (path as NSString).lastPathComponent
+        guard path == MSConstants.logsDirectory + "/" + name,
+              name.range(of: #"^[A-Za-z0-9][A-Za-z0-9._%+-]{0,160}\.log$"#, options: .regularExpression) != nil,
+              !name.contains("..") else {
+            throw MacServError("“\(path)” isn't a log file MacServ may make.")
+        }
+    }
+
     static func validate(label: String) throws {
         let prefix = NSRegularExpression.escapedPattern(for: MSConstants.managedLabelPrefix)
         let pattern = "^\(prefix)[a-z0-9][a-z0-9.-]{0,62}$"
@@ -50,6 +63,7 @@ struct DaemonSpec: Codable, Sendable, Equatable {
 
     func validate() throws {
         try Self.validate(label: label)
+        for path in logFiles ?? [] { try Self.validate(logFile: path) }
 
         guard let executable = programArguments.first else {
             throw MacServError("No program given for \(label).")
