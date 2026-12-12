@@ -15,7 +15,7 @@ struct BackupsView: View {
 
     var body: some View {
         Form {
-            if !model.helper.isReady {
+            if !model.host.isReady {
                 Section { HelperBanner(selection: .constant(nil)) }
             }
             if let error = store.lastError ?? model.tasks.lastError {
@@ -29,7 +29,7 @@ struct BackupsView: View {
                 }
                 ForEach(store.jobs) { job in row(job) }
                 Button("New Backup…") { editing = newJob() }
-                    .disabled(!model.helper.isReady)
+                    .disabled(!model.host.isReady)
             } header: {
                 Text("Folder backups")
             } footer: {
@@ -116,7 +116,7 @@ struct BackupsView: View {
             Spacer()
             if busy { ProgressView().controlSize(.small) }
             Button("Back Up Now") { Task { await store.runNow(job) } }
-                .disabled(!enabled || busy || !model.helper.isReady)
+                .disabled(!enabled || busy || !model.host.isReady)
             Button("Log…") { showingLog = task }.disabled(task == nil)
             Button("Edit…") {
                 var current = job
@@ -126,7 +126,7 @@ struct BackupsView: View {
             Toggle("On", isOn: Binding(get: { enabled }, set: { on in Task { await store.setEnabled(job, on) } }))
                 .toggleStyle(.switch)
                 .labelsHidden()
-                .disabled(busy || !model.helper.isReady)
+                .disabled(busy || !model.host.isReady)
             Button(role: .destructive) { deleting = job } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Delete")

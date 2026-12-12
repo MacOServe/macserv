@@ -82,6 +82,7 @@ struct OverviewView: View {
                     #endif
                 }
 
+                #if SYSTEM_SERVICES
                 Text("Packages").font(.title2.bold())
                 HStack {
                     if model.homebrew.isAvailable {
@@ -93,6 +94,7 @@ struct OverviewView: View {
                     Spacer()
                     Button("Open Homebrew") { selection = .homebrew }
                 }
+                #endif
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)

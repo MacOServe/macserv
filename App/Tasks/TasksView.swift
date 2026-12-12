@@ -13,7 +13,7 @@ struct TasksView: View {
 
     var body: some View {
         Form {
-            if !model.helper.isReady {
+            if !model.host.isReady {
                 Section { HelperBanner(selection: .constant(nil)) }
             }
             if let error = store.lastError {
@@ -26,7 +26,7 @@ struct TasksView: View {
                 }
                 ForEach(store.tasks) { task in row(task) }
                 Button("New Task…") { editing = newTask() }
-                    .disabled(!model.helper.isReady)
+                    .disabled(!model.host.isReady)
             } header: {
                 Text("Scheduled tasks")
             } footer: {
@@ -92,7 +92,7 @@ struct TasksView: View {
             Spacer()
             if busy { ProgressView().controlSize(.small) }
             Button("Run Now") { Task { await store.runNow(task) } }
-                .disabled(!task.isEnabled || busy || !model.helper.isReady)
+                .disabled(!task.isEnabled || busy || !model.host.isReady)
             Button("Log…") { showingLog = task }
             if task.managedBy == "backups" {
                 Text("Backup").font(.caption).foregroundStyle(.secondary).help("Edit it in This Mac › Backups")
@@ -102,7 +102,7 @@ struct TasksView: View {
             Toggle("On", isOn: Binding(get: { task.isEnabled }, set: { on in Task { await store.setEnabled(task, on) } }))
                 .toggleStyle(.switch)
                 .labelsHidden()
-                .disabled(busy || !model.helper.isReady)
+                .disabled(busy || !model.host.isReady)
             Button(role: .destructive) { deleting = task } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
                 .disabled(task.managedBy == "backups")

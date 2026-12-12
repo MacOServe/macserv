@@ -15,10 +15,10 @@ final class TaskStore {
     private(set) var busy: Set<UUID> = []
     private(set) var lastError: String?
 
-    private let helper: HelperClient
+    private let helper: any ServiceHost
     private let activity: ActivityLog
 
-    init(helper: HelperClient, activity: ActivityLog) {
+    init(helper: any ServiceHost, activity: ActivityLog) {
         self.helper = helper
         self.activity = activity
         tasks = SettingsFile.load([ScheduledTask].self, name: Self.settingsName) ?? []

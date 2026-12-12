@@ -4,7 +4,7 @@ import Foundation
 /// world-readable, so they're read directly; files restricted to a group (such as ones holding
 /// a password) are read back through the helper, so a failed change restores them too.
 struct HelperConfigStore: ConfigStore {
-    let helper: HelperClient
+    let helper: any ServiceHost
 
     func read(_ path: String) async -> Data? {
         if let data = FileManager.default.contents(atPath: path) { return data }

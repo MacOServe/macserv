@@ -17,7 +17,9 @@ enum SidebarItem: Hashable {
     #endif
     case systemInfo
     case service(String)
+    #if SYSTEM_SERVICES
     case homebrew
+    #endif
     case activity
 }
 
@@ -109,6 +111,7 @@ struct RootView: View {
                     #endif
                 }
                 Section("Maintenance") {
+                    #if SYSTEM_SERVICES
                     Label {
                         HStack {
                             Text("Homebrew")
@@ -121,6 +124,7 @@ struct RootView: View {
                         Image(systemName: "shippingbox")
                     }
                     .tag(SidebarItem.homebrew)
+                    #endif
                     Label("Activity", systemImage: "list.bullet.rectangle").tag(SidebarItem.activity)
                     SettingsLink {
                         Label("Settings…", systemImage: "gearshape")
@@ -166,15 +170,19 @@ struct RootView: View {
                     ServiceDetailView(controller: controller, selection: $selection)
                         .id(id)
                 }
+            #if SYSTEM_SERVICES
             case .homebrew:
                 HomebrewView()
+            #endif
             case .activity:
                 ActivityView()
             }
         }
+        #if SYSTEM_SERVICES
         .sheet(isPresented: Bindable(model).isShowingSetup) {
             SetupAssistantView()
         }
+        #endif
         .alert("Move MacServ to your Applications folder?", isPresented: $offerMove) {
             Button("Move to Applications") {
                 do { try ApplicationsFolder.moveAndRelaunch() } catch { moveError = error.localizedDescription }
@@ -193,9 +201,11 @@ struct RootView: View {
             // Notice when the user approves the helper in System Settings.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
+                #if SYSTEM_SERVICES
                 if !model.helper.isReady, !model.isShowingSetup {
                     await model.helper.refresh()
                 }
+                #endif
                 await model.runStartupTasks()
             }
         }
