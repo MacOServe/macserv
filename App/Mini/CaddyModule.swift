@@ -336,7 +336,7 @@ struct MiniSitesView: View {
                 }
                 HStack {
                     Button("Add Website…") { add() }
-                    Button("Forward to a Program…") { addProxy() }
+                    Button("Forward to an App…") { addProxy() }
                         .help("A website that passes requests to another program, such as a development server")
                 }
                 if module.sites.contains(where: { $0.https && !module.isInternal($0) }) {
@@ -431,8 +431,8 @@ struct MiniSitesView: View {
 
     private func addProxy() {
         let alert = NSAlert()
-        alert.messageText = "Forward to a Program"
-        alert.informativeText = "Requests to this website are passed to a program already running. Enter its port (3000) or address (http://localhost:3000)."
+        alert.messageText = "Forward to an App"
+        alert.informativeText = "Requests to this website are passed to an app that is already running, such as a Node, Python or Ruby server. Enter its port (3000) or address (http://localhost:3000)."
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
         field.placeholderString = "3000"
         // Common development servers, marked when one is already running on its port.

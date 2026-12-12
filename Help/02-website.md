@@ -32,7 +32,7 @@ Web serves websites from folders on this Mac.
 - **Back Up…** saves a zip of the website's folder wherever you choose, named for the folder and the time. Restore by unzipping it back in place.
 - **Site Options…** sets a page to show for missing files (a file in the folder, like 404.html), addresses that send visitors elsewhere (/old-page to /new-page, or to another site), compression, CORS (for development APIs), browser caching (switch it off while developing) and an **access log** that appears in the Logs tab.
 - **Host name** makes a website answer only to that name. Names ending in .localhost, such as myapp.localhost, work on this Mac with nothing else to set up.
-- **Forward to a Program…** (beside Add Website) makes a website that passes requests to another program already running, such as a development server. Pick a framework (Vite, Rails, Django…) to fill in its usual port; ones already running are marked.
+- **Forward to an App…** (beside Add Website) makes a website that passes requests to an app already running, such as a Node, Python or Ruby development server. Pick a framework (Vite, Rails, Django…) to fill in its usual port; ones already running are marked.
 
 ## Tips
 

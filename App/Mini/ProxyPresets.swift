@@ -2,7 +2,7 @@
 import Darwin
 import Foundation
 
-/// The ports that development servers and frameworks use by default, offered when adding a website that forwards to a program.
+/// The ports that development servers and frameworks use by default, offered when adding a website that forwards to an app.
 enum ProxyPresets {
     struct Preset: Identifiable, Equatable, Sendable {
         var name: String
