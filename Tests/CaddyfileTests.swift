@@ -35,6 +35,7 @@ struct CaddyfileTests {
     @Test func aPHPWebsiteUsesPHPServer() {
         var php = site("/a", port: 8080)
         php.phpVersion = "built-in"
+        php.folderListing = true   // not available with PHP: php_server rejects "browse"
         let text = CaddyfileRenderer.render(sites: [php], temporaryDirectory: "/t m")
         #expect(text.contains("\n\troot * \"/a\"\n\tphp_server\n}"))
         #expect(text.contains("frankenphp {\n\t\tphp_ini opcache.lockfile_path \"/t m\"\n"))

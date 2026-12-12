@@ -33,7 +33,8 @@ enum CaddyfileRenderer {
     /// What serves the folder: files as they are, or PHP too when the website runs PHP (a website's
     /// `phpVersion` is set for it; there is only one PHP, the one built into the web server).
     static func serve(_ site: WebSite) -> String {
-        if !site.phpVersion.isEmpty { return "php_server" + (site.folderListing ? " {\n\t\tbrowse\n\t}" : "") }
+        // php_server can't list folders (it sends a folder without an index to index.php), so a PHP website has no listing.
+        if !site.phpVersion.isEmpty { return "php_server" }
         return "file_server" + (site.folderListing ? " browse" : "")
     }
 

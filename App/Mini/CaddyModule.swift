@@ -171,6 +171,8 @@ struct MiniSitesView: View {
                             Toggle("On", isOn: binding(site, \.isEnabled))
                             Stepper("Port \(site.port)", value: binding(site, \.port), in: 1024...65535)
                             Toggle("Show folder listing", isOn: binding(site, \.folderListing))
+                                .disabled(!site.phpVersion.isEmpty)
+                                .help(site.phpVersion.isEmpty ? "" : "A website that runs PHP can't show a folder listing")
                             if CaddyModule.supportsPHP {
                                 Toggle("Run PHP", isOn: Binding(
                                     get: { !(module.sites.first { $0.id == site.id } ?? site).phpVersion.isEmpty },
