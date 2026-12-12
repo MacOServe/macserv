@@ -18,6 +18,9 @@ enum SidebarItem: Hashable {
     case apps
     #endif
     case systemInfo
+    #if !SYSTEM_SERVICES
+    case sharing
+    #endif
     case service(String)
     #if SYSTEM_SERVICES
     case homebrew
@@ -94,6 +97,9 @@ struct RootView: View {
                 #endif
                 Section("This Mac") {
                     Label("System Information", systemImage: "info.circle").tag(SidebarItem.systemInfo)
+                    #if !SYSTEM_SERVICES
+                    Label("Sharing", systemImage: "person.2.wave.2").tag(SidebarItem.sharing)
+                    #endif
                     #if SYSTEM_SERVICES
                     Label("Built-in Services", systemImage: "macwindow.on.rectangle").tag(SidebarItem.builtIn)
                     #endif
@@ -172,6 +178,10 @@ struct RootView: View {
             #endif
             case .systemInfo:
                 SystemInfoView()
+            #if !SYSTEM_SERVICES
+            case .sharing:
+                SharingView()
+            #endif
             case .service(let id):
                 if id == "php", let web = model.controller(id: "apache") {
                     // PHP is a tab of Web.

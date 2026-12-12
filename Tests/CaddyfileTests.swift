@@ -46,6 +46,29 @@ struct CaddyfileTests {
         #expect(!CaddyfileRenderer.render(sites: [secure], localName: "x\n}").contains("x\n}"))
     }
 
+    @Test func aProxyWebsiteForwardsAndHasNoFolder() {
+        var proxy = WebSite()
+        proxy.port = 8081
+        proxy.proxyTarget = "http://localhost:3000"
+        let text = CaddyfileRenderer.render(sites: [proxy])
+        #expect(text.contains("http://:8081 {\n\treverse_proxy http://localhost:3000\n}"))
+        #expect(!text.contains("root *"))
+    }
+
+    @Test func proxyTargetsAreTidiedAndCheckedAndNothingElseGetsThrough() {
+        #expect(CaddyfileRenderer.normalizedTarget("3000") == "http://localhost:3000")
+        #expect(CaddyfileRenderer.normalizedTarget(" localhost:5173 ") == "http://localhost:5173")
+        #expect(CaddyfileRenderer.normalizedTarget("https://example.com") == "https://example.com")
+        #expect(CaddyfileRenderer.normalizedTarget("http://127.0.0.1:99999") == nil)
+        #expect(CaddyfileRenderer.normalizedTarget("ftp://x") == nil)
+        #expect(CaddyfileRenderer.normalizedTarget("http://a/b?c") == nil)
+        #expect(CaddyfileRenderer.normalizedTarget("localhost\n}\nevil") == nil)
+        #expect(CaddyfileRenderer.normalizedTarget("") == nil)
+        var bad = WebSite()
+        bad.proxyTarget = "x y {"
+        #expect(CaddyfileRenderer.render(sites: [bad]).contains("503"))
+    }
+
     @Test func withoutHTTPSAutomaticHTTPSStaysOff() {
         let text = CaddyfileRenderer.render(sites: [site("/a", port: 8080)])
         #expect(text.contains("auto_https off"))

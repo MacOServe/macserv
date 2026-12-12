@@ -22,11 +22,11 @@ enum CaddyfileRenderer {
         }
         text += "}\n"
         for site in sites where site.isEnabled {
-            let root = quoted(site.documentRoot)
             // An address makes the website answer only there (127.0.0.1: this Mac only); empty is every address.
             let bind = Self.isAddress(site.address) ? "\tbind \(site.address)\n" : ""
             let tls = site.https ? "\ttls internal\n" : ""
-            text += "\n\(Self.addresses(site, localName: localName)) {\n\(bind)\(tls)\troot * \(root)\n\t\(Self.serve(site))\n}\n"
+            let body = site.isProxy ? "\t\(Self.proxy(site))\n" : "\troot * \(quoted(site.documentRoot))\n\t\(Self.serve(site))\n"
+            text += "\n\(Self.addresses(site, localName: localName)) {\n\(bind)\(tls)\(body)}\n"
         }
         return text
     }
@@ -56,6 +56,25 @@ enum CaddyfileRenderer {
         // php_server can't list folders (it sends a folder without an index to index.php), so a PHP website has no listing.
         if !site.phpVersion.isEmpty { return "php_server" }
         return "file_server" + (site.folderListing ? " browse" : "")
+    }
+
+    /// Forwards to another program on this Mac (or elsewhere). A target that isn't understood answers 503
+    /// rather than putting whatever was typed into the file.
+    static func proxy(_ site: WebSite) -> String {
+        guard let target = normalizedTarget(site.proxyTarget) else { return "respond \"The address to forward to isn't valid.\" 503" }
+        return "reverse_proxy \(target)"
+    }
+
+    /// "3000", "localhost:3000" or "http://localhost:3000" as a full address: http or https, a host, a port, nothing else.
+    static func normalizedTarget(_ text: String) -> String? {
+        var value = text.trimmingCharacters(in: .whitespaces)
+        if value.allSatisfy(\.isNumber), !value.isEmpty { value = "localhost:" + value }
+        if !value.contains("://") { value = "http://" + value }
+        guard let parts = URLComponents(string: value), let scheme = parts.scheme, ["http", "https"].contains(scheme),
+              let host = parts.host, isHostName(host) || isAddress(host),
+              parts.user == nil, parts.query == nil, parts.fragment == nil, parts.path.isEmpty || parts.path == "/" else { return nil }
+        if let port = parts.port, !(1...65535).contains(port) { return nil }
+        return "\(scheme)://\(host)" + (parts.port.map { ":\($0)" } ?? "")
     }
 
     /// A numeric address, so nothing else can be slipped into the line.

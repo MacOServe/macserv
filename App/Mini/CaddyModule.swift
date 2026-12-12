@@ -40,6 +40,19 @@ final class CaddyModule: ServiceModule {
         try save()
     }
 
+    /// A website that forwards to another program, such as a development server on port 3000.
+    func addProxy(target: String) throws {
+        guard let clean = CaddyfileRenderer.normalizedTarget(target) else {
+            throw MacServError("That isn't an address to forward to. Try a port (3000) or an address like http://localhost:3000.")
+        }
+        var site = WebSite()
+        site.proxyTarget = clean
+        site.port = nextFreePort()
+        site.address = Self.thisMacOnly
+        sites.append(site)
+        try save()
+    }
+
     /// A site for a folder inside the app's own container (the dashboard's): no bookmark needed, and not listed.
     @discardableResult
     func addInternalSite(folder: URL, port: Int) throws -> UUID {
@@ -131,7 +144,7 @@ final class CaddyModule: ServiceModule {
     @discardableResult
     func applyConfiguration(in context: ServiceContext) async throws -> Bool {
         guard CaddyfileRenderer.duplicatePort(in: sites) == nil else { throw MacServError("Two websites use the same port. Give each its own.") }
-        for site in sites where site.isEnabled && open[site.id] == nil && !isInternal(site) {
+        for site in sites where site.isEnabled && !site.isProxy && open[site.id] == nil && !isInternal(site) {
             guard let data = bookmarks[site.id] else { throw MacServError("MacServ Mini lost access to \(site.documentRoot). Remove the site and add it again.") }
             var stale = false
             let url = try URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale)
@@ -172,21 +185,23 @@ struct MiniSitesView: View {
                 ForEach(module.sites.filter { !module.isInternal($0) }) { site in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(URL(fileURLWithPath: site.documentRoot).lastPathComponent).font(.headline)
+                            Text(site.isProxy ? "Forwards to \(site.proxyTarget)" : URL(fileURLWithPath: site.documentRoot).lastPathComponent).font(.headline)
                             Spacer()
                             if let url = URL(string: "\(site.https ? "https" : "http")://localhost:\(site.port)/"), controller.isRunning, site.isEnabled {
                                 Link("Open", destination: url)
                             }
                             Button("Remove", role: .destructive) { change { try module.removeSite(site.id) } }
                         }
-                        Text(site.documentRoot).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        Text(site.isProxy ? "Another program on this Mac answers these requests." : site.documentRoot).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         HStack {
                             Toggle("On", isOn: binding(site, \.isEnabled))
                             Stepper("Port \(site.port)", value: binding(site, \.port), in: 1024...65535)
-                            Toggle("Show folder listing", isOn: binding(site, \.folderListing))
-                                .disabled(!site.phpVersion.isEmpty)
-                                .help(site.phpVersion.isEmpty ? "" : "A website that runs PHP can't show a folder listing")
-                            if CaddyModule.supportsPHP {
+                            if !site.isProxy {
+                                Toggle("Show folder listing", isOn: binding(site, \.folderListing))
+                                    .disabled(!site.phpVersion.isEmpty)
+                                    .help(site.phpVersion.isEmpty ? "" : "A website that runs PHP can't show a folder listing")
+                            }
+                            if CaddyModule.supportsPHP && !site.isProxy {
                                 Toggle("Run PHP", isOn: Binding(
                                     get: { !(module.sites.first { $0.id == site.id } ?? site).phpVersion.isEmpty },
                                     set: { on in
@@ -208,7 +223,11 @@ struct MiniSitesView: View {
                     }
                     .padding(.vertical, 2)
                 }
-                Button("Add Website…") { add() }
+                HStack {
+                    Button("Add Website…") { add() }
+                    Button("Forward to a Program…") { addProxy() }
+                        .help("A website that passes requests to another program, such as a development server")
+                }
                 if module.sites.contains(where: { $0.https && !module.isInternal($0) }) {
                     Button("Export HTTPS Certificate…") { exportCertificate() }
                         .help("The certificate to trust (double-click it, then set it to Always Trust in Keychain Access) so browsers accept HTTPS websites.")
@@ -248,6 +267,19 @@ struct MiniSitesView: View {
             try FileManager.default.copyItem(at: CaddyModule.rootCertificate, to: url)
             error = nil
         } catch { self.error = error.localizedDescription }
+    }
+
+    private func addProxy() {
+        let alert = NSAlert()
+        alert.messageText = "Forward to a Program"
+        alert.informativeText = "Requests to this website are passed to a program already running. Enter its port (3000) or address (http://localhost:3000)."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.placeholderString = "3000"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Add")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        change { try module.addProxy(target: field.stringValue) }
     }
 
     private func add() {
