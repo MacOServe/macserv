@@ -1,4 +1,5 @@
 #if DASHBOARD
+#if SYSTEM_SERVICES
 import AppKit
 import SwiftUI
 
@@ -76,4 +77,5 @@ struct DashboardSettingsView: View {
         return chosenDomain.lowercased() != settings.domain || port != settings.port || title != settings.title
     }
 }
+#endif
 #endif

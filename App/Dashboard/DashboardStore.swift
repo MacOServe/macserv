@@ -1,4 +1,5 @@
 #if DASHBOARD
+#if SYSTEM_SERVICES
 import Foundation
 import Observation
 import SystemConfiguration
@@ -298,4 +299,5 @@ final class DashboardStore {
         }
     }
 }
+#endif
 #endif

@@ -245,6 +245,9 @@ final class AppModel {
     let components = ComponentSettings()
     let monitor: Monitor
     let keepAwake: KeepAwake
+    #if DASHBOARD
+    let dashboard = MiniDashboard()
+    #endif
     /// New versions of the app (an edition that isn't the full one leaves this to its store).
     let appUpdates = AppUpdates()
 
@@ -268,6 +271,12 @@ final class AppModel {
         keepAwake = KeepAwake(helper: host, activity: activity)
         monitor = Monitor(services: services, managedFormulae: { [] })
         monitor.activeServices = { [weak self] in self?.activeServices ?? [] }
+        #if DASHBOARD
+        monitor.every30Seconds = { [weak self] in
+            guard let self else { return }
+            await self.dashboard.refresh(model: self)
+        }
+        #endif
     }
 
     func controller(id: String) -> ServiceController? { services.first { $0.id == id } }
@@ -284,6 +293,9 @@ final class AppModel {
             let labels = (try? controller.module.daemons(in: context).map(\.label)) ?? []
             if labels.contains(where: wanted.contains) { await controller.start() } else { await controller.refreshStatus() }
         }
+        #if DASHBOARD
+        await dashboard.refresh(model: self)
+        #endif
         monitor.start()
         appUpdates.start()
     }

@@ -18,9 +18,15 @@ struct SettingsView: View {
                 .tag(Tab.components)
             #endif
             #if DASHBOARD
+            #if SYSTEM_SERVICES
             DashboardSettingsView()
                 .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
                 .tag(Tab.dashboard)
+            #else
+            MiniDashboardSettingsView()
+                .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
+                .tag(Tab.dashboard)
+            #endif
             #endif
             #if SYSTEM_SERVICES
             HelperView()

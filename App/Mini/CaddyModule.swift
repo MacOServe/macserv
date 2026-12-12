@@ -39,6 +39,22 @@ final class CaddyModule: ServiceModule {
         try save()
     }
 
+    /// A site for a folder inside the app's own container (the dashboard's): no bookmark needed, and not listed.
+    @discardableResult
+    func addInternalSite(folder: URL, port: Int) throws -> UUID {
+        var site = WebSite()
+        site.documentRoot = folder.path
+        site.port = port
+        sites.append(site)
+        try save()
+        return site.id
+    }
+
+    /// True for sites the app made for itself, which Web's list leaves alone.
+    func isInternal(_ site: WebSite) -> Bool {
+        site.documentRoot.hasPrefix(Self.directory.appendingPathComponent("dashboard").path)
+    }
+
     func removeSite(_ id: UUID) throws {
         open[id]?.stopAccessingSecurityScopedResource()
         open[id] = nil
@@ -89,7 +105,7 @@ final class CaddyModule: ServiceModule {
     @discardableResult
     func applyConfiguration(in context: ServiceContext) async throws -> Bool {
         guard CaddyfileRenderer.duplicatePort(in: sites) == nil else { throw MacServError("Two websites use the same port. Give each its own.") }
-        for site in sites where site.isEnabled && open[site.id] == nil {
+        for site in sites where site.isEnabled && open[site.id] == nil && !isInternal(site) {
             guard let data = bookmarks[site.id] else { throw MacServError("MacServe Mini lost access to \(site.documentRoot). Remove the site and add it again.") }
             var stale = false
             let url = try URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale)
@@ -124,10 +140,10 @@ struct MiniSitesView: View {
     var body: some View {
         Form {
             Section {
-                if module.sites.isEmpty {
+                if module.sites.allSatisfy(module.isInternal) {
                     Text("No websites yet. Add a folder with an index.html in it.").foregroundStyle(.secondary)
                 }
-                ForEach(module.sites) { site in
+                ForEach(module.sites.filter { !module.isInternal($0) }) { site in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(URL(fileURLWithPath: site.documentRoot).lastPathComponent).font(.headline)
