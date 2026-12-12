@@ -37,6 +37,7 @@ Web serves websites from folders on this Mac.
 ## Tips
 
 - Once a site is shared, other devices on your network reach it at this Mac's address and its port, such as http://your-mac.local:8080/. The **Sharing** page lists those links, and opens the System Settings pages for macOS's own sharing (File Sharing, Remote Login and so on).
+- **Websites** in the sidebar lists every website with a green dot when it's answering, and buttons to open it or copy its link.
 - **Databases** in the sidebar shows PostgreSQL, MariaDB, MySQL and Valkey servers already running on this Mac, with their addresses. A website that runs PHP can use them, and can also use SQLite, which needs nothing running: keep the database file in the website's own folder.
 - Valkey, if your copy of MacServ Mini includes it, is a fast in-memory store for apps (caching, sessions, queues). Start it from its own page; apps connect with the password shown there.
 - MacServ Mini can only read the folders you choose. If a folder is moved or deleted, remove the website and add it again.
