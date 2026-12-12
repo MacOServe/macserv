@@ -67,9 +67,13 @@ private struct GeneralSettingsView: View {
             Section {
                 Toggle("Notify me about alerts", isOn: $monitor.notificationsEnabled)
                     .onChange(of: monitor.notificationsEnabled) { _, on in if on { monitor.requestNotificationPermission() } }
+                #if SYSTEM_SERVICES
                 Toggle("Check for package updates daily", isOn: $monitor.dailyUpdateCheck)
+                #endif
             } footer: {
-                Text("Alerts cover services that keep stopping, clashes, certificates near expiry, low disk space and updates for MacServ's packages. Update checks only look; upgrading is always your choice.")
+                Text(Edition.usesSystemServices
+                     ? "Alerts cover services that keep stopping, clashes, certificates near expiry, low disk space and updates for MacServ's packages. Update checks only look; upgrading is always your choice."
+                     : "Alerts cover websites that keep stopping, clashes over ports and low disk space.")
                     .foregroundStyle(.secondary)
             }
             if AppUpdates.isOffered {
@@ -83,7 +87,7 @@ private struct GeneralSettingsView: View {
                         } else if let error = updates.lastError {
                             Text(error).foregroundStyle(.red).font(.callout)
                         } else if let version = updates.available?.version {
-                            Text("MacServ \(version.description) is available.")
+                            Text("\(Edition.productName) \(version.description) is available.")
                             Button("What's New…") { updates.openReleasePage() }
                         } else if let checked = updates.lastChecked {
                             Text("Up to date (checked \(checked.formatted(.relative(presentation: .named))))").foregroundStyle(.secondary)
