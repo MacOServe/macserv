@@ -20,6 +20,9 @@ protocol ServiceHost: AnyObject {
 protocol PackageSource: AnyObject {
     var isAvailable: Bool { get }
     var formulae: [String: HomebrewFormula] { get }
+    /// True while it's installing, upgrading or checking.
+    var isBusy: Bool { get }
+    func unpin(_ name: String) async throws
     func install(_ names: [String]) async throws
     func upgrade(_ names: [String], keepPrevious: Bool) async throws
     func activeVersion(_ name: String) -> String?

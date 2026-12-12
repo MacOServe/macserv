@@ -28,6 +28,11 @@ final class AppModel {
     let services: [ServiceController]
     let components = ComponentSettings()
 
+    /// What services run on and get their software from. The helper and Homebrew here; the views
+    /// that every edition has use these, so they don't need to know which.
+    var host: any ServiceHost { helper }
+    var packages: any PackageSource { homebrew }
+
     /// Services whose component is on (Settings › Components).
     var activeServices: [ServiceController] {
         services.filter { Component(rawValue: $0.id).map(components.isEnabled) ?? true }

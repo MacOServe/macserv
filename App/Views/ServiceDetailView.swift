@@ -85,12 +85,12 @@ struct ServiceDetailView: View {
     }
 
     @ViewBuilder private var actions: some View {
-        let busy = controller.isWorking || model.homebrew.isBusy
+        let busy = controller.isWorking || model.packages.isBusy
         if !controller.isPackageInstalled {
             Button("Install") { Task { await controller.install() } }
-                .disabled(busy || !model.homebrew.isAvailable)
+                .disabled(busy || !model.packages.isAvailable)
         } else {
-            let helperReady = model.helper.isReady
+            let helperReady = model.host.isReady
             let running = controller.state == .running || controller.state == .partiallyRunning
             HStack {
                 Button("Start") { Task { await controller.start() } }
@@ -105,9 +105,11 @@ struct ServiceDetailView: View {
 
     private var overview: some View {
         Form {
+            #if SYSTEM_SERVICES
             if !model.helper.isReady {
                 Section { HelperBanner(selection: $selection) }
             }
+            #endif
             if !controller.conflicts.isEmpty {
                 Section("Needs attention") {
                     ForEach(controller.conflicts) { conflict in
@@ -174,7 +176,7 @@ struct ServiceDetailView: View {
             packages
             Section("Processes") {
                 if controller.daemonStatuses.isEmpty {
-                    Text(model.helper.isReady ? "No information yet." : "Enable the helper to see process status.")
+                    Text(model.host.isReady ? "No information yet." : "Enable the helper to see process status.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(controller.daemonStatuses.keys.sorted(), id: \.self) { label in
@@ -190,7 +192,7 @@ struct ServiceDetailView: View {
     }
 
     @ViewBuilder private var packages: some View {
-        let homebrew = model.homebrew
+        let homebrew = model.packages
         let outdated = controller.outdatedFormulae
         let rollback = controller.rollbackVersions
         let busy = controller.isWorking || homebrew.isBusy
