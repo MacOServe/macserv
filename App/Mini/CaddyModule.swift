@@ -119,7 +119,7 @@ final class CaddyModule: ServiceModule {
             open[site.id] = url
             if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) { bookmarks[site.id] = fresh; try save() }
         }
-        let text = CaddyfileRenderer.render(sites: sites)
+        let text = CaddyfileRenderer.render(sites: sites, temporaryDirectory: NSTemporaryDirectory())
         let existing = FileManager.default.contents(atPath: Self.caddyfile)
         guard existing != Data(text.utf8) else { return false }
         try await context.host.writeFile(Self.caddyfile, contents: Data(text.utf8), mode: 0o644)

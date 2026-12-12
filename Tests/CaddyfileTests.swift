@@ -32,6 +32,16 @@ struct CaddyfileTests {
         #expect(!CaddyfileRenderer.render(sites: [local]).contains("bind"))
     }
 
+    @Test func aPHPWebsiteUsesPHPServer() {
+        var php = site("/a", port: 8080)
+        php.phpVersion = "built-in"
+        let text = CaddyfileRenderer.render(sites: [php], temporaryDirectory: "/t m")
+        #expect(text.contains("\n\troot * \"/a\"\n\tphp_server\n}"))
+        #expect(text.contains("frankenphp {\n\t\tphp_ini opcache.lockfile_path \"/t m\"\n"))
+        // A website without PHP doesn't need (or get) the PHP block.
+        #expect(!CaddyfileRenderer.render(sites: [site("/b", port: 8081)]).contains("frankenphp"))
+    }
+
     @Test func quotesAndNewlinesInFolderNamesCantBreakOut() {
         let text = CaddyfileRenderer.render(sites: [site("/a\"b\\c\n}\nevil", port: 8080)])
         #expect(text.contains("root * \"/a\\\"b\\\\c}evil\""))
