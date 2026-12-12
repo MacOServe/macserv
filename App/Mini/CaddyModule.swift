@@ -16,12 +16,16 @@ final class CaddyModule: ServiceModule {
 
     private(set) var sites: [WebSite]
     private var bookmarks: [UUID: Data]
+    /// Websites that ask for a password: the user name and the hash of the password.
+    private(set) var logins: [UUID: SiteLogin]
+    private static let loginsName = "site-logins"
     /// Folders whose access is open, so Caddy (a child of this app) can read them.
     private var open: [UUID: URL] = [:]
 
     init() {
         sites = SettingsFile.load([WebSite].self, name: Self.settingsName) ?? []
         bookmarks = SettingsFile.load([UUID: Data].self, name: Self.bookmarksName) ?? [:]
+        logins = SettingsFile.load([UUID: SiteLogin].self, name: Self.loginsName) ?? [:]
     }
 
     // MARK: Sites
@@ -77,12 +81,34 @@ final class CaddyModule: ServiceModule {
         open[id] = nil
         sites.removeAll { $0.id == id }
         bookmarks[id] = nil
+        logins[id] = nil
         try save()
     }
 
     func update(_ site: WebSite) throws {
         guard let index = sites.firstIndex(where: { $0.id == site.id }) else { return }
         sites[index] = site
+        try save()
+    }
+
+    /// Asks for this user name and password on a website. Only the password's hash is kept.
+    func setLogin(siteID: UUID, user: String, password: String) async throws {
+        let user = user.trimmingCharacters(in: .whitespaces)
+        guard !user.isEmpty, user.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) }) else {
+            throw MacServError("A user name can use letters, numbers, dots, dashes and underscores.")
+        }
+        guard password.count >= 4 else { throw MacServError("Use a password of at least 4 characters.") }
+        // The password goes over standard input, not the command line, where other programs could see it.
+        let result = try await ProcessRunner.run(Self.caddyPath, ["hash-password"], environment: Self.environment, input: Data((password + "\n" + password + "\n").utf8), timeout: .seconds(20))
+        let hash = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        let login = SiteLogin(user: user, hash: hash)
+        guard result.exitCode == 0, login.isValid else { throw MacServError("Couldn't make a password hash: \(result.stderr)") }
+        logins[siteID] = login
+        try save()
+    }
+
+    func removeLogin(siteID: UUID) throws {
+        logins[siteID] = nil
         try save()
     }
 
@@ -95,6 +121,7 @@ final class CaddyModule: ServiceModule {
     private func save() throws {
         try SettingsFile.save(sites, name: Self.settingsName)
         try SettingsFile.save(bookmarks, name: Self.bookmarksName)
+        try SettingsFile.save(logins, name: Self.loginsName)
     }
 
     /// True if the web server inside the app has PHP (FrankenPHP rather than plain Caddy).
@@ -154,7 +181,7 @@ final class CaddyModule: ServiceModule {
             open[site.id] = url
             if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) { bookmarks[site.id] = fresh; try save() }
         }
-        let text = CaddyfileRenderer.render(sites: sites, temporaryDirectory: NSTemporaryDirectory(), localName: Self.localName)
+        let text = CaddyfileRenderer.render(sites: sites, temporaryDirectory: NSTemporaryDirectory(), localName: Self.localName, logins: logins)
         let existing = FileManager.default.contents(atPath: Self.caddyfile)
         guard existing != Data(text.utf8) else { return false }
         try await context.host.writeFile(Self.caddyfile, contents: Data(text.utf8), mode: 0o644)
@@ -209,6 +236,15 @@ struct MiniSitesView: View {
                                         updated.phpVersion = on ? CaddyModule.builtInPHP : ""
                                         change { try module.update(updated) }
                                     }))
+                            }
+                            Toggle("Ask for a password", isOn: Binding(
+                                get: { module.logins[site.id] != nil },
+                                set: { on in
+                                    if on { askForPassword(site) } else { change { try module.removeLogin(siteID: site.id) } }
+                                }))
+                                .help("Visitors must sign in. Without HTTPS the password crosses your network unprotected.")
+                            if let login = module.logins[site.id] {
+                                Button("Password for \(login.user)…") { askForPassword(site) }.buttonStyle(.link)
                             }
                             Toggle("Use HTTPS", isOn: binding(site, \.https))
                                 .help("Serves the website with a certificate from this app's own authority. Export it and trust it to remove the browser warning.")
@@ -267,6 +303,30 @@ struct MiniSitesView: View {
             try FileManager.default.copyItem(at: CaddyModule.rootCertificate, to: url)
             error = nil
         } catch { self.error = error.localizedDescription }
+    }
+
+    private func askForPassword(_ site: WebSite) {
+        let alert = NSAlert()
+        alert.messageText = "Password for This Website"
+        alert.informativeText = "Visitors will be asked for this user name and password. The password itself isn't kept, only a scrambled form of it."
+        let user = NSTextField(frame: NSRect(x: 0, y: 28, width: 260, height: 24))
+        user.placeholderString = "User name"
+        user.stringValue = module.logins[site.id]?.user ?? ""
+        let password = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        password.placeholderString = "Password"
+        let stack = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 54))
+        stack.addSubview(user); stack.addSubview(password)
+        alert.accessoryView = stack
+        alert.addButton(withTitle: "Set Password")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { error = nil; return }
+        Task {
+            do {
+                try await module.setLogin(siteID: site.id, user: user.stringValue, password: password.stringValue)
+                error = nil
+                if await !controller.applySettings() { error = controller.lastError }
+            } catch { self.error = error.localizedDescription }
+        }
     }
 
     private func addProxy() {

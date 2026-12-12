@@ -1,11 +1,23 @@
 #if !SYSTEM_SERVICES
 import Foundation
 
+/// A website's password: one user, and the bcrypt hash of their password (never the password itself).
+struct SiteLogin: Codable, Equatable, Sendable {
+    var user: String
+    var hash: String
+
+    /// Only a plain name and a bcrypt hash go into the Caddyfile.
+    var isValid: Bool {
+        !user.isEmpty && user.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) }
+            && hash.range(of: #"^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$"#, options: .regularExpression) != nil
+    }
+}
+
 /// Writes Caddy's configuration for the websites. Pure, so it's tested.
 enum CaddyfileRenderer {
     /// `temporaryDirectory` is where PHP may write its working files: the sandbox doesn't let it use /tmp.
     /// `localName` is this Mac's Bonjour name (like "studio.local"), which a shared HTTPS website's certificate also covers.
-    static func render(sites: [WebSite], temporaryDirectory: String = "/tmp", localName: String = "") -> String {
+    static func render(sites: [WebSite], temporaryDirectory: String = "/tmp", localName: String = "", logins: [UUID: SiteLogin] = [:]) -> String {
         // A website with HTTPS gets a certificate from Caddy's own authority (tls internal). Automatic HTTPS
         // stays on for that, minus its redirects (they'd want port 80) and minus installing the authority
         // in the keychain (the sandbox can't; the person trusts the exported certificate instead).
@@ -25,7 +37,12 @@ enum CaddyfileRenderer {
             // An address makes the website answer only there (127.0.0.1: this Mac only); empty is every address.
             let bind = Self.isAddress(site.address) ? "\tbind \(site.address)\n" : ""
             let tls = site.https ? "\ttls internal\n" : ""
-            let body = site.isProxy ? "\t\(Self.proxy(site))\n" : "\troot * \(quoted(site.documentRoot))\n\t\(Self.serve(site))\n"
+            var body = site.isProxy ? "\t\(Self.proxy(site))\n" : "\troot * \(quoted(site.documentRoot))\n\t\(Self.serve(site))\n"
+            if let login = logins[site.id] {
+                // A website that should have a password never goes out without one: a damaged entry serves nothing.
+                body = login.isValid ? "\tbasic_auth {\n\t\t\(login.user) \(login.hash)\n\t}\n" + body
+                    : "\trespond \"This website's password needs setting again.\" 503\n"
+            }
             text += "\n\(Self.addresses(site, localName: localName)) {\n\(bind)\(tls)\(body)}\n"
         }
         return text

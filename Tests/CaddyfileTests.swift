@@ -69,6 +69,24 @@ struct CaddyfileTests {
         #expect(CaddyfileRenderer.render(sites: [bad]).contains("503"))
     }
 
+    private let goodHash = "$2a$14$" + String(repeating: "a", count: 53)
+
+    @Test func aWebsiteWithAPasswordAsksForIt() {
+        let protected = site("/a", port: 8080)
+        let text = CaddyfileRenderer.render(sites: [protected], logins: [protected.id: SiteLogin(user: "ann", hash: goodHash)])
+        #expect(text.contains("basic_auth {\n\t\tann \(goodHash)\n\t}\n\troot *"))
+    }
+
+    @Test func aDamagedLoginNeverLeavesTheWebsiteOpenOrInjectsAnything() {
+        let protected = site("/a", port: 8080)
+        for login in [SiteLogin(user: "ann\n}", hash: goodHash), SiteLogin(user: "ann", hash: "plain secret"), SiteLogin(user: "", hash: goodHash)] {
+            let text = CaddyfileRenderer.render(sites: [protected], logins: [protected.id: login])
+            #expect(text.contains("503"))
+            #expect(!text.contains("file_server"))
+            #expect(!text.contains("basic_auth"))
+        }
+    }
+
     @Test func withoutHTTPSAutomaticHTTPSStaysOff() {
         let text = CaddyfileRenderer.render(sites: [site("/a", port: 8080)])
         #expect(text.contains("auto_https off"))
