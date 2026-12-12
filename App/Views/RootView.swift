@@ -20,6 +20,7 @@ enum SidebarItem: Hashable {
     case systemInfo
     #if !SYSTEM_SERVICES
     case sharing
+    case databases
     #endif
     case service(String)
     #if SYSTEM_SERVICES
@@ -99,6 +100,7 @@ struct RootView: View {
                     Label("System Information", systemImage: "info.circle").tag(SidebarItem.systemInfo)
                     #if !SYSTEM_SERVICES
                     Label("Sharing", systemImage: "person.2.wave.2").tag(SidebarItem.sharing)
+                    Label("Databases", systemImage: "cylinder.split.1x2").tag(SidebarItem.databases)
                     #endif
                     #if SYSTEM_SERVICES
                     Label("Built-in Services", systemImage: "macwindow.on.rectangle").tag(SidebarItem.builtIn)
@@ -181,6 +183,8 @@ struct RootView: View {
             #if !SYSTEM_SERVICES
             case .sharing:
                 SharingView()
+            case .databases:
+                DatabasesView()
             #endif
             case .service(let id):
                 if id == "php", let web = model.controller(id: "apache") {

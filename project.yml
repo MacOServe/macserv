@@ -129,6 +129,7 @@ targets:
       - path: App/Mini/CaddyfileRenderer.swift
       - path: App/Mini/ValkeyClient.swift
       - path: App/Mini/SiteBackup.swift
+      - path: App/Mini/DatabaseProbe.swift
 #endif
       - path: App/Views/HelpContent.swift
       - path: Profiles
