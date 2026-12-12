@@ -22,11 +22,11 @@ MacServ turns a Mac into a server for websites, databases, file sharing and more
 - Keep MacServ in your Applications folder. Moving it later means approving the helper again.
 - Overview shows everything at a glance, with alerts at the top.
 #else
-MacServe Mini serves websites from folders on this Mac, to this Mac and to other devices on your network. Everything runs as you, and only touches the folders you choose.
+MacServ Mini serves websites from folders on this Mac, to this Mac and to other devices on your network. Everything runs as you, and only touches the folders you choose.
 
 1. Open **Web**, then **Settings**, and click **Add Website…** to choose a folder. Put an **index.html** in it.
 1. Click **Start** on Web's Overview, then **Open** (or visit the address shown).
-1. In **Settings** (⌘,), turn on **Open MacServe Mini when I log in**. The websites run only while MacServe Mini is open, and start again by themselves when it opens.
+1. In **Settings** (⌘,), turn on **Open MacServ Mini when I log in**. The websites run only while MacServ Mini is open, and start again by themselves when it opens.
 
 ## Tips
 

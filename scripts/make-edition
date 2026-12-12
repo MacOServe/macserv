@@ -10,6 +10,7 @@ The edition file (JSON):
       "community_profiles": false,       // load app profiles from the profiles repository
       "features": [],                    // which of SIGN_IN, TEST_ADDRESSES, DNS_SERVER, DASHBOARD to keep
       "project_replace": [["old", "new"]],  // text to replace in project.yml (once each), after the fences are applied
+      "leave_out": ["App/Services/MariaDB/"],  // files (or folders, ending in /) this edition doesn't have, and the tests of them
       "product_name": "MacServ",         // what the app is called on screen
       "system_services": true,           // keep what needs the root helper and Homebrew (databases, containers, file sharing…)
       "keep": ["README.md"]              // files in DESTINATION to leave alone (optional)
@@ -50,6 +51,7 @@ def main():
     system_services = bool(edition.get("system_services", True))
     project_replace = edition.get("project_replace", [])
     product_name = edition.get("product_name")
+    leave_out = edition.get("leave_out", [])
     unknown = set(features) - set(FEATURES)
     if unknown:
         fail(f"unknown features: {', '.join(sorted(unknown))}")
@@ -70,6 +72,8 @@ def main():
     if not system_services:
         # No helper to build, sign or reset: the edition has none of its files.
         files = [f for f in files if not f.startswith("Helper/") and f not in NO_HELPER_LEFT_OUT]
+    if leave_out:
+        files = [f for f in files if not any(f == p or (p.endswith("/") and f.startswith(p)) for p in leave_out)]
 
     # Clear the destination, keeping its history and its own files.
     keep = {".git", os.path.relpath(edition_path, destination)} | set(edition.get("keep", []))
@@ -109,6 +113,10 @@ def main():
                 continue   # the whole file was a removed feature
             if relative == "project.yml":
                 text = data.decode()
+                # A source folder or file that was left out is no longer listed.
+                for p in leave_out:
+                    inside = r"(?:/[^\n]*)?" if p.endswith("/") else ""
+                    text = re.sub(r"(?m)^ *- path: " + re.escape(p.rstrip("/")) + inside + r"\n(?: {8,}.*\n)*", "", text)
                 for old, new in project_replace:
                     if text.count(old) < 1:
                         fail(f"project_replace: {old!r} isn't in project.yml")

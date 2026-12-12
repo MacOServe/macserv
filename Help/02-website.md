@@ -28,5 +28,5 @@ Web serves websites from folders on this Mac.
 ## Tips
 
 - Once a site is shared, other devices on your network reach it at this Mac's address and its port, such as http://your-mac.local:8080/.
-- MacServe Mini can only read the folders you choose. If a folder is moved or deleted, remove the website and add it again.
+- MacServ Mini can only read the folders you choose. If a folder is moved or deleted, remove the website and add it again.
 #endif

@@ -15,7 +15,7 @@ PHP runs dynamic websites and apps such as WordPress.
 
 - Different websites can use different PHP versions.
 #else
-PHP runs dynamic websites. MacServe Mini has PHP built into its web server.
+PHP runs dynamic websites. MacServ Mini has PHP built into its web server.
 
 1. In **Web › Settings**, find the website and turn on **Run PHP**.
 1. Put your **index.php** (or any .php files) in the website's folder, and open the site.
@@ -23,7 +23,7 @@ PHP runs dynamic websites. MacServe Mini has PHP built into its web server.
 
 ## Tips
 
-- There is one PHP version, the one that comes with MacServe Mini. It includes the common extensions, such as SQLite, curl and mbstring.
-- Sessions, uploads and temporary files are kept in MacServe Mini's own folder, so they don't clutter yours.
+- There is one PHP version, the one that comes with MacServ Mini. It includes the common extensions, such as SQLite, curl and mbstring.
+- Sessions, uploads and temporary files are kept in MacServ Mini's own folder, so they don't clutter yours.
 - A website that doesn't run PHP is served as plain files, which is faster.
 #endif

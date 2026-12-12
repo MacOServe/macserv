@@ -124,7 +124,7 @@ final class UserServiceHost: ServiceHost {
     }
 
     static var logsDirectory: URL {
-        FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/MacServe Mini", isDirectory: true)
+        FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/MacServ Mini", isDirectory: true)
     }
 
     static func logPath(for label: String) -> String { logsDirectory.appendingPathComponent("\(label).log").path }

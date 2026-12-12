@@ -210,7 +210,7 @@ struct MiniDashboardSettingsView: View {
         let dashboard = model.dashboard
         Form {
             Section {
-                Text("A page of tiles for your websites, with this Mac's status, that any device on your local network can open. It's kept up to date while MacServe Mini is open, so let it open at login.")
+                Text("A page of tiles for your websites, with this Mac's status, that any device on your local network can open. It's kept up to date while MacServ Mini is open, so let it open at login.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Section {

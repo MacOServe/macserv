@@ -25,7 +25,7 @@ To make a website public, the internet has to be able to find your Mac.
 
 ## Tips
 
-- MacServe Mini serves plain HTTP only, so don't put anything private on a website that's open to the internet.
+- MacServ Mini serves plain HTTP only, so don't put anything private on a website that's open to the internet.
 - Some internet providers block port 80 or don't give you a public address. Their support pages say so.
 - Only open the ports you need.
 #endif

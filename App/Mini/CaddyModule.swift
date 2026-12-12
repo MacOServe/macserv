@@ -119,11 +119,11 @@ final class CaddyModule: ServiceModule {
     func applyConfiguration(in context: ServiceContext) async throws -> Bool {
         guard CaddyfileRenderer.duplicatePort(in: sites) == nil else { throw MacServError("Two websites use the same port. Give each its own.") }
         for site in sites where site.isEnabled && open[site.id] == nil && !isInternal(site) {
-            guard let data = bookmarks[site.id] else { throw MacServError("MacServe Mini lost access to \(site.documentRoot). Remove the site and add it again.") }
+            guard let data = bookmarks[site.id] else { throw MacServError("MacServ Mini lost access to \(site.documentRoot). Remove the site and add it again.") }
             var stale = false
             let url = try URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale)
             guard url.startAccessingSecurityScopedResource() else {
-                throw MacServError("MacServe Mini can't open \(url.path) any more. Remove the site and add it again.")
+                throw MacServError("MacServ Mini can't open \(url.path) any more. Remove the site and add it again.")
             }
             open[site.id] = url
             if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) { bookmarks[site.id] = fresh; try save() }
