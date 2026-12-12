@@ -47,9 +47,9 @@ enum DatabaseProbe {
             switch kind {
             case .postgresql: if answersPostgres(port) { found.append(DetectedDatabase(kind: .postgresql, port: port, version: "")) }
             case .mariadb, .mysql:
-                if let data = exchange(port, send: nil), var db = parseGreeting(data) { db.port = port; found.append(db) }
+                if let data = exchange(port, send: nil, complete: { parseGreeting($0) != nil }), var db = parseGreeting(data) { db.port = port; found.append(db) }
             case .valkey:
-                if let data = exchange(port, send: Data("PING\r\n".utf8)), isValkeyReply(String(decoding: data, as: UTF8.self)) {
+                if let data = exchange(port, send: Data("PING\r\n".utf8), complete: { $0.contains(UInt8(ascii: "\n")) }), isValkeyReply(String(decoding: data, as: UTF8.self)) {
                     found.append(DetectedDatabase(kind: .valkey, port: port, version: ""))
                 }
             }
@@ -62,8 +62,10 @@ enum DatabaseProbe {
         return reply.first == UInt8(ascii: "N") || reply.first == UInt8(ascii: "S")
     }
 
-    /// Connects to 127.0.0.1, optionally sends something, and returns what comes back first (nil if nothing answers).
-    nonisolated private static func exchange(_ port: Int, send message: Data?) -> Data? {
+    /// Connects to 127.0.0.1, optionally sends something, and returns what comes back (nil if nothing answers).
+    /// TCP may deliver a reply in pieces, so it keeps reading until `complete` says there's enough, the other end
+    /// stops, or the second runs out.
+    nonisolated private static func exchange(_ port: Int, send message: Data?, complete: (Data) -> Bool = { !$0.isEmpty }) -> Data? {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         defer { close(fd) }
@@ -79,9 +81,14 @@ enum DatabaseProbe {
         }
         guard connected == 0 else { return nil }
         if let message { guard message.withUnsafeBytes({ send(fd, $0.baseAddress, message.count, 0) }) == message.count else { return nil } }
+        var received = Data()
         var buffer = [UInt8](repeating: 0, count: 512)
-        let count = recv(fd, &buffer, buffer.count, 0)
-        return count > 0 ? Data(buffer[0..<count]) : nil
+        while received.count < 4096, !complete(received) {
+            let count = recv(fd, &buffer, buffer.count, 0)
+            if count <= 0 { break }
+            received.append(contentsOf: buffer[0..<count])
+        }
+        return received.isEmpty ? nil : received
     }
 }
 #endif
