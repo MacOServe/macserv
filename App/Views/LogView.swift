@@ -38,7 +38,7 @@ struct LogView: View {
                     Color.clear.frame(height: 1).id("end")
                 }
                 .onChange(of: text) {
-                    if follow { proxy.scrollTo("end", anchor: .bottom) }
+                    if follow { proxy.scrollTo("end", anchor: .bottomLeading) }
                 }
             }
         }

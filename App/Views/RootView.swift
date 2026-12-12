@@ -188,7 +188,7 @@ struct RootView: View {
             case .databases:
                 DatabasesView()
             case .websites:
-                WebsitesView()
+                WebsitesView(selection: $selection)
             #endif
             case .service(let id):
                 if id == "php", let web = model.controller(id: "apache") {

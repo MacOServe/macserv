@@ -248,13 +248,26 @@ struct MiniSitesView: View {
     @State private var editingExtras: WebSite?
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form
+                .onAppear {
+                    // Arriving from the Websites page for one site: bring it into view.
+                    if let site = ServiceNavigation.site {
+                        ServiceNavigation.site = nil
+                        DispatchQueue.main.async { withAnimation { proxy.scrollTo(site, anchor: .top) } }
+                    }
+                }
+        }
+    }
+
+    private var form: some View {
         Form {
             Section {
                 if module.sites.allSatisfy(module.isInternal) {
                     Text("No websites yet. Add a folder with an index.html in it.").foregroundStyle(.secondary)
                 }
                 ForEach(module.sites.filter { !module.isInternal($0) }) { site in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text(site.isProxy ? "Forwards to \(site.proxyTarget)" : URL(fileURLWithPath: site.documentRoot).lastPathComponent).font(.headline)
                             Spacer()
@@ -263,10 +276,18 @@ struct MiniSitesView: View {
                             }
                             Button("Remove", role: .destructive) { change { try module.removeSite(site.id) } }
                         }
-                        Text(site.isProxy ? "Another program on this Mac answers these requests." : site.documentRoot).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        HStack {
-                            Toggle("On", isOn: binding(site, \.isEnabled))
-                            Stepper("Port \(site.port)", value: binding(site, \.port), in: 1024...65535)
+                        Text(site.isProxy ? "Another program on this Mac answers these requests." : site.documentRoot)
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        HStack(spacing: 20) {
+                            Toggle("On", isOn: binding(site, \.isEnabled)).toggleStyle(.switch)
+                            // Written out, so a port reads 8080 and not 8,080.
+                            Stepper(value: binding(site, \.port), in: 1024...65535) { Text("Port \(String(site.port))").monospacedDigit() }
+                            TextField("Host name", text: binding(site, \.domainName), prompt: Text("any, or myapp.localhost"))
+                                .frame(maxWidth: 240)
+                                .help("Answer only to this name. Names ending in .localhost work on this Mac with nothing else set up.")
+                            Spacer(minLength: 0)
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), alignment: .leading)], alignment: .leading, spacing: 8) {
                             if !site.isProxy {
                                 Toggle("Show folder listing", isOn: binding(site, \.folderListing))
                                     .disabled(!site.phpVersion.isEmpty)
@@ -281,26 +302,6 @@ struct MiniSitesView: View {
                                         change { try module.update(updated) }
                                     }))
                             }
-                            TextField("Host name", text: binding(site, \.domainName), prompt: Text("any, or myapp.localhost"))
-                                .frame(maxWidth: 220)
-                                .help("Answer only to this name. Names ending in .localhost work on this Mac with nothing else set up.")
-                            if !site.isProxy {
-                                Button("Back Up…") { backUp(site) }
-                                    .help("Saves a zip of the website's folder where you choose")
-                            }
-                            Button("Site Options…") { editingExtras = module.sites.first { $0.id == site.id } ?? site }
-                                .help("A page for missing files, redirects, compression, CORS, caching and an access log")
-                            Toggle("Ask for a password", isOn: Binding(
-                                get: { module.logins[site.id] != nil },
-                                set: { on in
-                                    if on { askForPassword(site) } else { change { try module.removeLogin(siteID: site.id) } }
-                                }))
-                                .help("Visitors must sign in. Without HTTPS the password crosses your network unprotected.")
-                            if let login = module.logins[site.id] {
-                                Button("Password for \(login.user)…") { askForPassword(site) }.buttonStyle(.link)
-                            }
-                            Toggle("Use HTTPS", isOn: binding(site, \.https))
-                                .help("Serves the website with a certificate from this app's own authority. Export it and trust it to remove the browser warning.")
                             Toggle("Share on the local network", isOn: Binding(
                                 get: { (module.sites.first { $0.id == site.id } ?? site).address.isEmpty },
                                 set: { shared in
@@ -308,9 +309,30 @@ struct MiniSitesView: View {
                                     updated.address = shared ? "" : CaddyModule.thisMacOnly
                                     change { try module.update(updated) }
                                 }))
+                            Toggle("Use HTTPS", isOn: binding(site, \.https))
+                                .help("Serves the website with a certificate from this app's own authority. Export it and trust it to remove the browser warning.")
+                            Toggle("Ask for a password", isOn: Binding(
+                                get: { module.logins[site.id] != nil },
+                                set: { on in
+                                    if on { askForPassword(site) } else { change { try module.removeLogin(siteID: site.id) } }
+                                }))
+                                .help("Visitors must sign in. Without HTTPS the password crosses your network unprotected.")
+                        }
+                        .toggleStyle(.checkbox)
+                        HStack {
+                            if let login = module.logins[site.id] {
+                                Button("Password for \(login.user)…") { askForPassword(site) }
+                            }
+                            if !site.isProxy {
+                                Button("Back Up…") { backUp(site) }
+                                    .help("Saves a zip of the website's folder where you choose")
+                            }
+                            Button("Site Options…") { editingExtras = module.sites.first { $0.id == site.id } ?? site }
+                                .help("A page for missing files, redirects, compression, CORS, caching and an access log")
                         }
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 6)
+                    .id(site.id)
                 }
                 HStack {
                     Button("Add Website…") { add() }
