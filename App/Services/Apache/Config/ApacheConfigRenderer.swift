@@ -215,8 +215,10 @@ enum ApacheConfigRenderer {
             var directives: [String] = []
             for (address, port) in entries {
                 if !address.isEmpty, allAddressPorts.contains(port) { continue }
-                let directive = ApacheSettings.ListenAddress(address: address, port: port).directive + suffix
-                if seen.insert(directive).inserted { directives.append(directive) }
+                for each in ApacheSettings.addresses(for: address) {
+                    let directive = ApacheSettings.ListenAddress(address: each, port: port).directive + suffix
+                    if seen.insert(directive).inserted { directives.append(directive) }
+                }
             }
             return directives
         }

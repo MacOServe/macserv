@@ -95,6 +95,16 @@ struct ApacheSitesRendererTests {
         #expect(ApacheConfigRenderer.listenDirectives(settings) == ["80", "8080"])
     }
 
+    /// Names ending in .localhost resolve to ::1 first, so a "this Mac only" website must listen there too.
+    @Test func thisMacOnlyListensOnIPv6Too() {
+        var settings = ApacheSettings()
+        settings.listen = []
+        settings.sites = [site("a.localhost", port: 8080, address: "127.0.0.1")]
+        #expect(ApacheConfigRenderer.listenDirectives(settings) == ["127.0.0.1:8080", "[::1]:8080"])
+        #expect(settings.sites[0].virtualHostAddress == "127.0.0.1:8080 [::1]:8080")
+        #expect(site("b.example.com", address: "10.0.0.5").virtualHostAddress == "10.0.0.5:80")
+    }
+
     @Test func defaultSiteComesFirstForEachSiteAddress() {
         var settings = ApacheSettings()
         settings.sites = [site("a.example.com"), site("b.example.com"), site("c.example.com", port: 8080)]

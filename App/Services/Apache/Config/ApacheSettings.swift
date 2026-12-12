@@ -14,6 +14,13 @@ struct ApacheSettings: Codable, Equatable, Sendable {
         }
     }
 
+    /// The addresses to listen on for one that a website or Listen entry names. "This Mac only"
+    /// (127.0.0.1) also needs ::1: names ending in .localhost resolve to it first, so a website
+    /// listening only on the IPv4 address looks switched off in the browser.
+    static func addresses(for address: String) -> [String] {
+        address == "127.0.0.1" ? ["127.0.0.1", "::1"] : [address]
+    }
+
     enum ProcessingModel: String, Codable, CaseIterable, Sendable, Identifiable {
         case event, worker, prefork
         var id: Self { self }
