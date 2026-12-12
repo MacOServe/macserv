@@ -27,7 +27,7 @@ struct CaddyfileTests {
     @Test func aWebsiteForThisMacOnlyIsBoundToIt() {
         var local = site("/a", port: 8080)
         local.address = "127.0.0.1"
-        #expect(CaddyfileRenderer.render(sites: [local]).contains("http://:8080 {\n\tbind 127.0.0.1\n\troot * \"/a\""))
+        #expect(CaddyfileRenderer.render(sites: [local]).contains("http://:8080 {\n\tbind 127.0.0.1 ::1\n\troot * \"/a\""))
         local.address = "1.2.3.4\n}\nevil"   // anything but an address is ignored
         #expect(!CaddyfileRenderer.render(sites: [local]).contains("bind"))
     }
@@ -39,7 +39,7 @@ struct CaddyfileTests {
         let text = CaddyfileRenderer.render(sites: [secure], localName: "studio.local")
         #expect(text.contains("skip_install_trust"))
         #expect(!text.contains("auto_https off"))
-        #expect(text.contains("https://localhost:8443, https://127.0.0.1:8443 {\n\tbind 127.0.0.1\n\ttls internal"))
+        #expect(text.contains("https://localhost:8443, https://127.0.0.1:8443 {\n\tbind 127.0.0.1 ::1\n\ttls internal"))
         #expect(!text.contains("studio.local"))   // only for a website shared on the network
         secure.address = ""
         #expect(CaddyfileRenderer.render(sites: [secure], localName: "studio.local").contains("https://studio.local:8443"))
@@ -85,6 +85,17 @@ struct CaddyfileTests {
             #expect(!text.contains("file_server"))
             #expect(!text.contains("basic_auth"))
         }
+    }
+
+    @Test func aHostNameIsUsedAndCheckedBeforeItReachesTheFile() {
+        let named = site("/a", port: 8080, domain: "myapp.localhost")
+        #expect(CaddyfileRenderer.render(sites: [named]).contains("http://myapp.localhost:8080 {"))
+        var secure = named
+        secure.https = true
+        #expect(CaddyfileRenderer.render(sites: [secure]).contains("https://localhost:8080, https://127.0.0.1:8080, https://myapp.localhost:8080 {"))
+        let bad = site("/a", port: 8080, domain: "x.test {\n\tevil")
+        #expect(CaddyfileRenderer.render(sites: [bad]).contains("http://:8080 {"))
+        #expect(!CaddyfileRenderer.render(sites: [bad]).contains("evil"))
     }
 
     @Test func withoutHTTPSAutomaticHTTPSStaysOff() {

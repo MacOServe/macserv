@@ -214,7 +214,7 @@ struct MiniSitesView: View {
                         HStack {
                             Text(site.isProxy ? "Forwards to \(site.proxyTarget)" : URL(fileURLWithPath: site.documentRoot).lastPathComponent).font(.headline)
                             Spacer()
-                            if let url = URL(string: "\(site.https ? "https" : "http")://localhost:\(site.port)/"), controller.isRunning, site.isEnabled {
+                            if let url = URL(string: "\(site.https ? "https" : "http")://\(CaddyfileRenderer.isHostName(site.domainName) ? site.domainName : "localhost"):\(site.port)/"), controller.isRunning, site.isEnabled {
                                 Link("Open", destination: url)
                             }
                             Button("Remove", role: .destructive) { change { try module.removeSite(site.id) } }
@@ -237,6 +237,9 @@ struct MiniSitesView: View {
                                         change { try module.update(updated) }
                                     }))
                             }
+                            TextField("Host name", text: binding(site, \.domainName), prompt: Text("any, or myapp.localhost"))
+                                .frame(maxWidth: 220)
+                                .help("Answer only to this name. Names ending in .localhost work on this Mac with nothing else set up.")
                             Toggle("Ask for a password", isOn: Binding(
                                 get: { module.logins[site.id] != nil },
                                 set: { on in

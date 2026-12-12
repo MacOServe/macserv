@@ -35,7 +35,8 @@ enum CaddyfileRenderer {
         text += "}\n"
         for site in sites where site.isEnabled {
             // An address makes the website answer only there (127.0.0.1: this Mac only); empty is every address.
-            let bind = Self.isAddress(site.address) ? "\tbind \(site.address)\n" : ""
+            // "This Mac only" is both loopback addresses: names ending in .localhost resolve to the IPv6 one.
+            let bind = Self.isAddress(site.address) ? "\tbind \(site.address == "127.0.0.1" ? "127.0.0.1 ::1" : site.address)\n" : ""
             let tls = site.https ? "\ttls internal\n" : ""
             var body = site.isProxy ? "\t\(Self.proxy(site))\n" : "\troot * \(quoted(site.documentRoot))\n\t\(Self.serve(site))\n"
             if let login = logins[site.id] {
@@ -51,8 +52,11 @@ enum CaddyfileRenderer {
     /// The address line. Plain HTTP answers on any name; HTTPS needs names for its certificate, so it
     /// lists localhost, 127.0.0.1 and (when shared on the network) this Mac's Bonjour name.
     static func addresses(_ site: WebSite, localName: String) -> String {
-        guard site.https else { return "http://\(site.domainName):\(site.port)" }
+        // A host name is checked, so nothing else can be slipped into the line.
+        let domain = isHostName(site.domainName) ? site.domainName : ""
+        guard site.https else { return "http://\(domain):\(site.port)" }
         var names = ["localhost", "127.0.0.1"]
+        if !domain.isEmpty { names.append(domain) }
         if site.address.isEmpty, isHostName(localName) { names.append(localName) }
         return names.map { "https://\($0):\(site.port)" }.joined(separator: ", ")
     }
