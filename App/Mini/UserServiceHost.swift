@@ -41,11 +41,12 @@ final class UserServiceHost: ServiceHost {
     func startDaemon(_ label: String) async throws {
         guard var job = jobs[label] else { throw MacServError("\(label) isn't set up.") }
         if job.process?.isRunning == true { return }
-        await stopLeftovers(of: job.spec)
         guard let executable = job.spec.programArguments.first else { throw MacServError("No program given for \(label).") }
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = Array(job.spec.programArguments.dropFirst())
+        // The job runs under a small shell that stops it if the app goes away without stopping it (a
+        // crash, or being force-quit): a sandboxed app can't signal such a leftover on the next launch.
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", Self.watchdog, "sh", String(getpid()), executable] + Array(job.spec.programArguments.dropFirst())
         process.environment = ProcessInfo.processInfo.environment.merging(job.spec.environment) { _, new in new }
         if let directory = job.spec.workingDirectory { process.currentDirectoryURL = URL(fileURLWithPath: directory) }
         let log = try Self.openLog(for: label)
@@ -59,7 +60,6 @@ final class UserServiceHost: ServiceHost {
             }
         }
         try process.run()
-        Self.recordPID(process.processIdentifier, for: label)
         job.process = process
         job.lastExit = nil
         jobs[label] = job
@@ -68,7 +68,6 @@ final class UserServiceHost: ServiceHost {
 
     func stopDaemon(_ label: String) async throws {
         setWanted(label, false)
-        try? FileManager.default.removeItem(atPath: Self.pidPath(for: label))
         guard let process = jobs[label]?.process else { return }
         jobs[label]?.process = nil
         process.terminate()
@@ -90,35 +89,18 @@ final class UserServiceHost: ServiceHost {
 
     /// Stops everything without forgetting what was running (the app is quitting).
     func stopAllForQuit() {
-        for job in jobs.values where job.process != nil {
-            job.process?.terminate()
-            try? FileManager.default.removeItem(atPath: Self.pidPath(for: job.spec.label))
-        }
+        for job in jobs.values { job.process?.terminate() }
     }
 
-    // MARK: Leftovers
-
-    // A job the app started keeps running if the app is killed or crashes. Each job's process ID is
-    // written down when it starts, and a leftover one is stopped before the next launch starts it again.
-
-    private static func pidPath(for label: String) -> String { logsDirectory.appendingPathComponent("\(label).pid").path }
-
-    private static func recordPID(_ pid: Int32, for label: String) {
-        try? "\(pid)".write(toFile: pidPath(for: label), atomically: true, encoding: .utf8)
-    }
-
-    /// Stops a job left running by an earlier launch (only if that process ID is still the same program).
-    func stopLeftovers(of spec: DaemonSpec) async {
-        let path = Self.pidPath(for: spec.label)
-        defer { try? FileManager.default.removeItem(atPath: path) }
-        guard let text = try? String(contentsOfFile: path, encoding: .utf8), let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)),
-              pid > 1, kill(pid, 0) == 0, let program = spec.programArguments.first else { return }
-        var buffer = [CChar](repeating: 0, count: 4096)
-        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0, String(cString: buffer) == program else { return }
-        kill(pid, SIGTERM)
-        for _ in 0..<50 where kill(pid, 0) == 0 { try? await Task.sleep(for: .milliseconds(100)) }
-        if kill(pid, 0) == 0 { kill(pid, SIGKILL) }
-    }
+    private static let watchdog = """
+        parent=$1; shift
+        "$@" &
+        child=$!
+        trap 'kill $child 2>/dev/null' TERM INT
+        while kill -0 $parent 2>/dev/null && kill -0 $child 2>/dev/null; do sleep 1; done
+        kill $child 2>/dev/null
+        wait $child
+        """
 
     // MARK: Files (the app's own folders; nothing here is root's)
 
