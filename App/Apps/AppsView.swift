@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -716,4 +717,4 @@ private struct ChosenFolderRow: View {
         if panel.runModal() == .OK, let url = panel.url { chosen = url.standardizedFileURL.path }
     }
 }
-
+#endif

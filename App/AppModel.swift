@@ -18,7 +18,9 @@ final class AppModel {
     #if SYSTEM_SERVICES
     let power: PowerStore
     #endif
+    #if SYSTEM_SERVICES
     let apps: AppsStore
+    #endif
     #if DASHBOARD
     let dashboard: DashboardStore
     #endif
@@ -86,7 +88,9 @@ final class AppModel {
         #if SYSTEM_SERVICES
         power = PowerStore(helper: helper, activity: activity)
         #endif
+        #if SYSTEM_SERVICES
         apps = AppsStore(activity: activity)
+        #endif
         #if DASHBOARD
         dashboard = DashboardStore(helper: helper, activity: activity)
         #endif
@@ -211,7 +215,9 @@ final class AppModel {
         monitor.start()
         appUpdates.start()
         // New and updated app profiles from the repository (and any an installed app needs).
+        #if SYSTEM_SERVICES
         Task { await ProfileCatalog.shared.refreshIfDue(installedAppIDs: apps.installed.map(\.appID)) }
+        #endif
         #if SYSTEM_SERVICES
         if components.isEnabled(.containers) { Task { await containers.keepContainersRunning() } }
         Task { await fileSharing.refresh() }

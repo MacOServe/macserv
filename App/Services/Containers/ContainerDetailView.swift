@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// One container's page: what it's doing, where to reach it, what it keeps, and what can be
@@ -291,3 +292,4 @@ struct ContainerSettingsSheet: View {
         }
     }
 }
+#endif

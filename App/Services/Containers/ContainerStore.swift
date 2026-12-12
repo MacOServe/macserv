@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import AppKit
 import Observation
 
@@ -741,3 +742,4 @@ final class ContainerStore {
         return failure
     }
 }
+#endif

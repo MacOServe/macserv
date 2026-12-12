@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 struct ValkeySettingsView: View {
@@ -147,3 +148,4 @@ struct ValkeySettingsView: View {
         }
     }
 }
+#endif

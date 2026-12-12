@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// PostgreSQL's settings. General and the backup schedule are saved with Save; databases and
@@ -419,3 +420,4 @@ private struct PostgreSQLBackupsPane: View {
         }
     }
 }
+#endif

@@ -36,6 +36,7 @@ struct BackupsView: View {
                 footer("A copy keeps an up-to-date copy of the folders with rsync, sending only what changed. An archive makes a dated, compressed .tar.gz file each time and keeps the newest few. Backups run as scheduled tasks, so they run with nobody logged in; if the destination disk isn't connected, the run fails and (if you choose) MacServ alerts you.")
             }
 
+            #if SYSTEM_SERVICES
             Section {
                 LabeledContent("This Mac's Time Machine") {
                     HStack {
@@ -55,6 +56,7 @@ struct BackupsView: View {
             } footer: {
                 footer("Time Machine backs up the whole Mac, with hourly history. Use it as well as folder backups: a second copy, kept somewhere else, is what saves you when a disk fails.")
             }
+            #endif
 
             if model.controller(id: "mariadb") != nil {
                 Section {
@@ -75,7 +77,9 @@ struct BackupsView: View {
         .navigationTitle("Backups")
         .task {
             await model.tasks.refresh()
+            #if SYSTEM_SERVICES
             await model.builtIn.refresh()
+            #endif
         }
         .sheet(item: $editing) { job in BackupEditor(job: job) }
         .sheet(item: $showingLog) { task in BackupLogSheet(task: task) }

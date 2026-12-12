@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// Server Admin's Users & Groups: sharing-only accounts, groups, and who can use File Sharing.
@@ -360,3 +361,4 @@ private struct MembersSheet: View {
         .onAppear { members = Set(group.members) }
     }
 }
+#endif

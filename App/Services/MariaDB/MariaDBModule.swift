@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// MariaDB (MySQL-compatible database server). Runs as the _mysql user with its data in
@@ -344,3 +345,4 @@ final class MariaDBModule: ServiceModule {
         try await context.helper.removeFile(backup.folder)
     }
 }
+#endif

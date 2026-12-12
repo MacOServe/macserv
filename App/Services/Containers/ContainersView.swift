@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// Linux containers run with Apple's `container` tool: MacServ's containers, their state and
@@ -749,3 +750,4 @@ struct ContainerLogsView: View {
         }
     }
 }
+#endif

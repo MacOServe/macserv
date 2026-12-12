@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import AppKit
 import Observation
 
@@ -247,7 +248,7 @@ final class AppsStore {
                 if let error = await model.containers.delete(container) { throw MacServError(error) }
             }
             var account = app.account
-            if let websiteID = app.websiteID, let siteAccount = try await removeWebsite(websiteID, model: model) {
+            if let websiteID = app.websiteID, let siteAccount = try await model.removeWebsite(websiteID) {
                 account = siteAccount
             }
             if let mariadb = model.controller(id: "mariadb")?.module as? MariaDBModule, !app.database.isEmpty {
@@ -281,3 +282,4 @@ final class AppsStore {
         }
     }
 }
+#endif

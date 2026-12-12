@@ -46,14 +46,14 @@ extension SignInModule {
         updated.portalWebsiteID = site.id
         try update(updated)
         if test { try await model.apps.applyTestAddresses(model: model) }
-        try await model.apps.addWebsite(site, model: model)
+        try await model.addWebsite(site)
         context(model).activity.add(displayName, "The sign-in page is at https://\(domain)/.")
     }
 
     /// Removes the sign-in page's website (and its test certificate and address).
     func removePortal(model: AppModel, keepSettings: Bool = false) async throws {
         let old = settings
-        if let id = old.portalWebsiteID { _ = try await model.apps.removeWebsite(id, model: model) }
+        if let id = old.portalWebsiteID { _ = try await model.removeWebsite(id) }
         if let id = old.portalCertificateID { try? await model.certificates.delete(id) }
         var updated = settings
         updated.portalWebsiteID = nil

@@ -2,11 +2,16 @@ import SwiftUI
 
 /// The parts of MacServ that can be switched off (and, later, swapped for alternatives).
 enum Component: String, CaseIterable, Identifiable, Codable, Sendable {
-    case web = "apache", php, mariadb, postgresql, valkey
+    case web = "apache", php
+    #if SYSTEM_SERVICES
+    case mariadb, postgresql, valkey
+    #endif
     #if SIGN_IN
     case signIn = "signin"
     #endif
+    #if SYSTEM_SERVICES
     case containers, fileSharing
+    #endif
 
     var id: String { rawValue }
 
@@ -14,14 +19,18 @@ enum Component: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .web: "Web (Apache)"
         case .php: "PHP"
+        #if SYSTEM_SERVICES
         case .mariadb: "MariaDB"
         case .postgresql: "PostgreSQL"
         case .valkey: "Valkey"
+        #endif
         #if SIGN_IN
         case .signIn: "Sign-in"
         #endif
+        #if SYSTEM_SERVICES
         case .containers: "Containers"
         case .fileSharing: "File Sharing and Users & Groups"
+        #endif
         }
     }
 
@@ -29,14 +38,18 @@ enum Component: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .web: "globe"
         case .php: "chevron.left.forwardslash.chevron.right"
+        #if SYSTEM_SERVICES
         case .mariadb: "cylinder.split.1x2"
         case .postgresql: "cylinder.split.1x2.fill"
         case .valkey: "memorychip"
+        #endif
         #if SIGN_IN
         case .signIn: "person.badge.key"
         #endif
+        #if SYSTEM_SERVICES
         case .containers: "shippingbox"
         case .fileSharing: "folder.badge.person.crop"
+        #endif
         }
     }
 
@@ -44,14 +57,18 @@ enum Component: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .web: "Websites, HTTPS, proxying and caching"
         case .php: "PHP for websites, through PHP-FPM (in Web's PHP tab)"
+        #if SYSTEM_SERVICES
         case .mariadb: "MySQL-compatible databases and backups"
         case .postgresql: "PostgreSQL databases and backups, for apps that need it"
         case .valkey: "An in-memory store (Redis-compatible) for apps' caches and queues"
+        #endif
         #if SIGN_IN
         case .signIn: "One sign-in (Authelia) in front of websites and apps, with optional second factor"
         #endif
+        #if SYSTEM_SERVICES
         case .containers: "Linux containers with Apple's container tool"
         case .fileSharing: "SMB shares with macOS's own server, and sharing-only accounts"
+        #endif
         }
     }
 
@@ -60,13 +77,17 @@ enum Component: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .web: "Nginx, Caddy"
         case .php: nil
+        #if SYSTEM_SERVICES
         case .mariadb: "MySQL"
         case .postgresql, .valkey: nil
+        #endif
         #if SIGN_IN
         case .signIn: nil
         #endif
+        #if SYSTEM_SERVICES
         case .containers: "Docker-compatible API (socktainer)"
         case .fileSharing: "Samba"
+        #endif
         }
     }
 }
@@ -78,10 +99,15 @@ final class ComponentSettings {
 
     /// Off until chosen (in the setup assistant or Components): the databases and Valkey. A Mac
     /// where one is already set up keeps it.
-    #if SIGN_IN
-    static let offForNewInstalls: Set<Component> = [.mariadb, .postgresql, .valkey, .signIn]
+    #if SYSTEM_SERVICES
+    static let databases: Set<Component> = [.mariadb, .postgresql, .valkey]
     #else
-    static let offForNewInstalls: Set<Component> = [.mariadb, .postgresql, .valkey]
+    static let databases: Set<Component> = []
+    #endif
+    #if SIGN_IN
+    static let offForNewInstalls: Set<Component> = databases.union([.signIn])
+    #else
+    static let offForNewInstalls: Set<Component> = databases
     #endif
 
     init() {
@@ -102,9 +128,11 @@ final class ComponentSettings {
 
     private static func isInUse(_ component: Component) -> Bool {
         switch component {
+        #if SYSTEM_SERVICES
         case .mariadb: FileManager.default.fileExists(atPath: MariaDBPaths.setUpMarker) || SettingsFile.load(MariaDBSettings.self, name: "mariadb") != nil
         case .postgresql: FileManager.default.fileExists(atPath: PostgreSQLPaths.setUpMarker)
         case .valkey: FileManager.default.fileExists(atPath: ValkeyPaths.config)
+        #endif
         #if SIGN_IN
         case .signIn: FileManager.default.fileExists(atPath: SignInPaths.config)
         #endif
@@ -178,14 +206,18 @@ struct ComponentsView: View {
         switch component {
         case .web: "Apache stops, so websites go offline. Their settings are kept."
         case .php: "PHP stops, so websites using it can't run their PHP pages."
+        #if SYSTEM_SERVICES
         case .mariadb: "MariaDB stops, so websites and apps using its databases stop working. The databases and backups are kept."
         case .postgresql: "PostgreSQL stops, so apps using its databases stop working. The databases and backups are kept."
         case .valkey: "Valkey stops, so apps using it lose their cache or queue until it's back. Its data is kept."
+        #endif
         #if SIGN_IN
         case .signIn: "Sign-in stops, so websites that need it can't be reached (they don't open up). People and settings are kept."
         #endif
+        #if SYSTEM_SERVICES
         case .containers: "Every container and Apple's container services stop. Containers, volumes and settings are kept."
         case .fileSharing: "File Sharing is turned off, so shares can't be reached. Shares, accounts and groups are kept."
+        #endif
         }
     }
 }

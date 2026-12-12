@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// Valkey, installed from Homebrew. It runs as its own hidden account, with a password MacServ
@@ -154,3 +155,4 @@ final class ValkeyModule: ServiceModule {
         return ValkeyStatus.parse(info)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 
 /// Installs MediaWiki: like WordPress, a PHP website with its own MariaDB database, set up with
@@ -149,7 +150,7 @@ extension AppsStore {
                     site.certificateID = https.id
                     site.redirectToHTTPS = true
                 }
-                try await self.addWebsite(site, model: model)
+                try await model.addWebsite(site)
             }
 
             let version = (try? String(contentsOfFile: "\(request.folder)/includes/Defines.php", encoding: .utf8))
@@ -176,3 +177,4 @@ extension AppsStore {
         }
     }
 }
+#endif

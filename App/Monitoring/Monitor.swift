@@ -24,11 +24,13 @@ final class Monitor {
     private let services: [ServiceController]
     private let certificates: CertificateStore
     private let homebrew: Homebrew
+    #if SYSTEM_SERVICES
     /// Containers set to keep running are checked every 30 seconds (set by AppModel).
     var containers: ContainerStore?
-    /// Services and containers whose components are on (set by AppModel).
-    var activeServices: () -> [ServiceController] = { [] }
     var containersEnabled: () -> Bool = { true }
+    #endif
+    /// Services whose components are on (set by AppModel).
+    var activeServices: () -> [ServiceController] = { [] }
     /// Scheduled tasks, for failure alerts (set by AppModel).
     var tasks: TaskStore?
     /// Run every 30 seconds after the alerts are worked out (Prevent sleep's state, and the web
@@ -41,7 +43,9 @@ final class Monitor {
     private var task: Task<Void, Never>?
     private var tick = 0
     private var lastApacheStatus: (report: ApacheStatusReport, time: Date)?
+    #if SYSTEM_SERVICES
     private var lastMariaDBStatus: (status: MariaDBStatus, time: Date)?
+    #endif
     /// Raw alert ids from the previous check: an alert must be seen twice in a row before it
     /// shows, so a service restarting doesn't raise one.
     private var previousIDs: Set<String> = []
@@ -112,6 +116,7 @@ final class Monitor {
                 }
                 lastApacheStatus = (report, now)
             }
+            #if SYSTEM_SERVICES
             if let mariadb = controller.module as? MariaDBModule, let status = await mariadb.status(in: controller.context) {
                 sample.connections = status.connections
                 if let last = lastMariaDBStatus {
@@ -119,6 +124,7 @@ final class Monitor {
                 }
                 lastMariaDBStatus = (status, now)
             }
+            #endif
             var series = samples[controller.id, default: []]
             series.append(sample)
             series.removeAll { now.timeIntervalSince($0.time) > Self.history }
@@ -129,6 +135,7 @@ final class Monitor {
         await checkForUpdatesIfDue()
         if tick % 6 == 2 { await tasks?.refresh() }
         if tick % 6 == 3 { await every30Seconds?() }
+        #if SYSTEM_SERVICES
         if !containersEnabled() {
             // Containers are switched off in Components.
         } else if tick % 6 == 4 {
@@ -138,6 +145,7 @@ final class Monitor {
             await containers?.refresh()
             await containers?.refreshStats()
         }
+        #endif
     }
 
     private func updateAlerts() {

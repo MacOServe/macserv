@@ -1,6 +1,7 @@
 ---
 title: "Create a database"
 symbol: cylinder.split.1x2
+requires: SYSTEM_SERVICES
 order: 5
 ---
 

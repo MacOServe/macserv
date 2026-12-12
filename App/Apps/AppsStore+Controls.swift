@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import AppKit
 import Foundation
 
@@ -197,3 +198,4 @@ extension AppsStore {
         statuses[app.id] = await status(of: app, model: model)
     }
 }
+#endif

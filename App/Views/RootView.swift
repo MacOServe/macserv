@@ -3,14 +3,18 @@ import SwiftUI
 enum SidebarItem: Hashable {
     case overview
     case certificates
+    #if SYSTEM_SERVICES
     case containers
     case fileSharing
     case users
     case builtIn
+    #endif
     case tasks
     case backups
+    #if SYSTEM_SERVICES
     case power
     case apps
+    #endif
     case systemInfo
     case service(String)
     case homebrew
@@ -49,6 +53,7 @@ struct RootView: View {
                     ForEach(model.activeServices.filter { $0.id != "php" }) { controller in
                         ServiceSidebarRow(controller: controller).tag(SidebarItem.service(controller.id))
                     }
+                    #if SYSTEM_SERVICES
                     if model.components.isEnabled(.containers) {
                         Label {
                             HStack {
@@ -74,15 +79,21 @@ struct RootView: View {
                         .tag(SidebarItem.fileSharing)
                         Label("Users & Groups", systemImage: "person.2").tag(SidebarItem.users)
                     }
+                    #endif
                 }
+                #if SYSTEM_SERVICES
                 Section("Apps") {
                     Label("Apps", systemImage: "square.grid.2x2").tag(SidebarItem.apps)
                 }
+                #endif
                 Section("This Mac") {
                     Label("System Information", systemImage: "info.circle").tag(SidebarItem.systemInfo)
+                    #if SYSTEM_SERVICES
                     Label("Built-in Services", systemImage: "macwindow.on.rectangle").tag(SidebarItem.builtIn)
+                    #endif
                     Label("Scheduled Tasks", systemImage: "calendar.badge.clock").tag(SidebarItem.tasks)
                     Label("Backups", systemImage: "externaldrive.badge.timemachine").tag(SidebarItem.backups)
+                    #if SYSTEM_SERVICES
                     Label {
                         HStack {
                             Text("Power")
@@ -95,6 +106,7 @@ struct RootView: View {
                         Image(systemName: "power")
                     }
                     .tag(SidebarItem.power)
+                    #endif
                 }
                 Section("Maintenance") {
                     Label {
@@ -124,6 +136,7 @@ struct RootView: View {
                 OverviewView(selection: $selection)
             case .certificates:
                 CertificatesView()
+            #if SYSTEM_SERVICES
             case .containers:
                 ContainersView()
             case .fileSharing:
@@ -132,14 +145,17 @@ struct RootView: View {
                 UsersView()
             case .builtIn:
                 BuiltInView(selection: $selection)
+            #endif
             case .tasks:
                 TasksView()
             case .backups:
                 BackupsView(selection: $selection)
+            #if SYSTEM_SERVICES
             case .power:
                 PowerView()
             case .apps:
                 AppsView()
+            #endif
             case .systemInfo:
                 SystemInfoView()
             case .service(let id):

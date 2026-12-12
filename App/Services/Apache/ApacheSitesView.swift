@@ -350,11 +350,15 @@ private struct SiteGeneralPane: View {
 
     /// Containers' ports published to this Mac, for the proxy target menu.
     private var containerChoices: [(title: String, url: String)] {
+        #if SYSTEM_SERVICES
         model.containers.containers.flatMap { container in
             container.ports.filter { $0.proto == "tcp" }.map { port in
                 ("\(container.name) (port \(port.containerPort))", "http://127.0.0.1:\(port.hostPort)")
             }
         }
+        #else
+        []
+        #endif
     }
 
     /// Without an index file (and with folder listing off) visitors get "403 Forbidden".

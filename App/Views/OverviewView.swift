@@ -40,6 +40,7 @@ struct OverviewView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    #if SYSTEM_SERVICES
                     if model.components.isEnabled(.containers) {
                         let running = model.containers.containers.filter { model.containers.state(of: $0)?.isRunning == true }.count
                         OverviewCard(title: "Containers", symbol: "shippingbox", state: model.containers.overallState,
@@ -54,15 +55,18 @@ struct OverviewView: View {
                             selection = .fileSharing
                         }
                     }
+                    #endif
                 }
 
                 Text("This Mac").font(.title2.bold())
                 LazyVGrid(columns: columns, spacing: 16) {
+                    #if SYSTEM_SERVICES
                     let on = BuiltInService.allCases.filter { model.builtIn.isOn($0) }
                     OverviewCard(title: "Built-in Services", symbol: "macwindow.on.rectangle", state: on.isEmpty ? .stopped : .running,
                                  detail: on.isEmpty ? "All off" : on.map(\.shortTitle).joined(separator: ", ") + " on") {
                         selection = .builtIn
                     }
+                    #endif
                     let tasks = model.tasks.tasks
                     let failed = model.tasks.failures.count
                     OverviewCard(title: "Scheduled Tasks", symbol: "calendar.badge.clock",
@@ -70,10 +74,12 @@ struct OverviewView: View {
                                  detail: tasks.isEmpty ? "None yet" : (failed > 0 ? "\(failed) of \(tasks.count) failed" : "\(tasks.count) task\(tasks.count == 1 ? "" : "s"), all fine")) {
                         selection = .tasks
                     }
+                    #if SYSTEM_SERVICES
                     OverviewCard(title: "Power", symbol: "power", state: model.keepAwake.isOn ? .running : .stopped,
                                  detail: model.keepAwake.isOn ? "Preventing sleep" : "Can sleep") {
                         selection = .power
                     }
+                    #endif
                 }
 
                 Text("Packages").font(.title2.bold())
@@ -94,9 +100,13 @@ struct OverviewView: View {
         .navigationTitle("Overview")
         .task {
             addresses = NetworkInfo.ipv4Addresses()
+            #if SYSTEM_SERVICES
             await model.builtIn.refresh()
+            #endif
             await model.tasks.refresh()
+            #if SYSTEM_SERVICES
             if model.components.isEnabled(.fileSharing) { await model.fileSharing.refresh() }
+            #endif
         }
     }
 }

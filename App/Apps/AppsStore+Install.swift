@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import AppKit
 import Foundation
 
@@ -102,11 +103,11 @@ extension AppsStore {
 
             try await runStep(steps.count - 1) {
                 site.proxyTarget = "http://127.0.0.1:\(app.port ?? 0)"
-                try await addWebsite(site, model: model)
+                try await model.addWebsite(site)
                 app.websiteID = site.id
             }
             if let websiteID = app.websiteID {
-                undo.append { _ = try? await self.removeWebsite(websiteID, model: model) }
+                undo.append { _ = try? await model.removeWebsite(websiteID) }
             }
 
             installed.append(app)
@@ -167,39 +168,6 @@ extension AppsStore {
            !((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter({ !$0.hasPrefix(".") }).isEmpty {
             throw MacServError("\(folder) already has files in it. Move them away first.")
         }
-    }
-
-    /// Adds a website and applies Web (and PHP, which runs websites' PHP accounts).
-    func addWebsite(_ site: WebSite, model: AppModel) async throws {
-        guard let apache = model.controller(id: "apache"), let web = apache.module as? ApacheModule else { throw MacServError("Web isn't available.") }
-        var settings = web.settings
-        settings.sites.append(site)
-        try settings.validate()
-        try web.update(settings)
-        guard await apache.applySettings() else {
-            settings.sites.removeAll { $0.id == site.id }
-            try? web.update(settings)
-            _ = await apache.applySettings()
-            throw MacServError(apache.lastError ?? "The website couldn't be set up.")
-        }
-        if let php = model.controller(id: "php"), php.isPackageInstalled, !site.phpVersion.isEmpty {
-            guard await php.applySettings() else { throw MacServError(php.lastError ?? "PHP couldn't be set up for the website.") }
-            if !php.isRunning { await php.start() }
-        }
-        if !apache.isRunning { await apache.start() }
-    }
-
-    /// Removes a website, then applies Web and PHP. Returns its PHP account name, if it had one.
-    @discardableResult
-    func removeWebsite(_ id: UUID, model: AppModel) async throws -> String? {
-        guard let apache = model.controller(id: "apache"), let web = apache.module as? ApacheModule else { return nil }
-        var settings = web.settings
-        let site = settings.sites.first { $0.id == id }
-        settings.sites.removeAll { $0.id == id }
-        try web.update(settings)
-        _ = await apache.applySettings()
-        if let php = model.controller(id: "php"), php.isPackageInstalled { _ = await php.applySettings() }
-        return site.flatMap { $0.usesIsolatedPHP ? $0.phpAccount : nil }
     }
 
     /// Waits until something answers HTTP on the port (any status).
@@ -577,3 +545,4 @@ extension AppsStore {
         try? FileManager.default.removeItem(atPath: path)
     }
 }
+#endif

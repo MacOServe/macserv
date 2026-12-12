@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 import Observation
 
@@ -146,3 +147,4 @@ final class FileSharingStore {
         return succeeded
     }
 }
+#endif

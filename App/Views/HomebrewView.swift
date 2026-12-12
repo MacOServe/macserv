@@ -27,9 +27,11 @@ struct HomebrewView: View {
                                     if let error = controller.lastError { throw MacServError(error) }
                                 }
                                 // Apple's container services must be stopped while `container` upgrades.
+                                #if SYSTEM_SERVICES
                                 if homebrew.formulae["container"]?.isOutdated == true {
                                     try await model.containers.upgradeTool()
                                 }
+                                #endif
                                 let serviceFormulae = Set(model.services.flatMap(\.module.formulae) + ["container"])
                                 let others = homebrew.formulae.values
                                     .filter { $0.isOutdated && !$0.isPinned && !serviceFormulae.contains($0.name) }
@@ -55,8 +57,15 @@ struct HomebrewView: View {
                                 switch action {
                                 case .install: try await homebrew.install([name])
                                 case .upgrade:
-                                    if name == "container" {
+                                    #if SYSTEM_SERVICES
+                                    let isContainerTool = name == "container"
+                                    #else
+                                    let isContainerTool = false
+                                    #endif
+                                    if isContainerTool {
+                                        #if SYSTEM_SERVICES
                                         try await model.containers.upgradeTool()
+                                        #endif
                                     } else if let controller = model.services.first(where: { $0.module.formulae.contains(name) }) {
                                         await controller.safeUpgrade()
                                         if let error = controller.lastError { throw MacServError(error) }
