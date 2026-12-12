@@ -28,6 +28,7 @@ import subprocess
 import sys
 
 FEATURES = ["SIGN_IN", "TEST_ADDRESSES", "DNS_SERVER", "DASHBOARD"]
+NO_HELPER_LEFT_OUT = {"scripts/make-release.sh", "scripts/reset-this-mac.sh", "DEVELOPING.md"}
 SCRIPTS_LEFT_OUT = {"scripts/make-edition", "scripts/export-site", ".github/FUNDING.yml", "TESTING.md", "ARCHITECTURE.md", "CHANGELOG.md", "ROADMAP.md"}
 
 
@@ -64,6 +65,9 @@ def main():
     files = subprocess.run(["git", "-C", source, "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
                            check=True, capture_output=True, text=True).stdout.split("\0")
     files = sorted(f for f in files if f and os.path.isfile(os.path.join(source, f)) and f not in SCRIPTS_LEFT_OUT)
+    if not system_services:
+        # No helper to build, sign or reset: the edition has none of its files.
+        files = [f for f in files if not f.startswith("Helper/") and f not in NO_HELPER_LEFT_OUT]
 
     # Clear the destination, keeping its history and its own files.
     keep = {".git", os.path.relpath(edition_path, destination)} | set(edition.get("keep", []))
