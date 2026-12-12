@@ -1,6 +1,7 @@
 ---
 title: "Add HTTPS (a secure padlock)"
 symbol: lock
+requires: SYSTEM_SERVICES
 order: 3
 ---
 

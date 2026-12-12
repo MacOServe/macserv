@@ -5,6 +5,7 @@ order: 1
 image: overview.png
 ---
 
+#if SYSTEM_SERVICES
 MacServ turns a Mac into a server for websites, databases, file sharing and more. It uses Homebrew to install server software, and a small helper to start and stop it.
 
 1. Install **Homebrew** if MacServ asks (from brew.sh). MacServ installs and updates everything else itself.
@@ -20,3 +21,15 @@ MacServ turns a Mac into a server for websites, databases, file sharing and more
 #endif
 - Keep MacServ in your Applications folder. Moving it later means approving the helper again.
 - Overview shows everything at a glance, with alerts at the top.
+#else
+MacServe Mini serves websites from folders on this Mac, to this Mac and to other devices on your network. Everything runs as you, and only touches the folders you choose.
+
+1. Open **Web**, then **Settings**, and click **Add Website…** to choose a folder. Put an **index.html** in it.
+1. Click **Start** on Web's Overview, then **Open** (or visit the address shown).
+1. In **Settings** (⌘,), turn on **Open MacServe Mini when I log in**. The websites run only while MacServe Mini is open, and start again by themselves when it opens.
+
+## Tips
+
+- Each website has its own port (8080, 8081…). Other devices on your network use this Mac's address followed by the port.
+- Overview shows everything at a glance, with alerts at the top.
+#endif

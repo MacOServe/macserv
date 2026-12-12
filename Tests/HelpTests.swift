@@ -11,7 +11,7 @@ struct HelpTests {
 
     @Test func everyTopicReads() {
         let all: Set<String> = ["SYSTEM_SERVICES", "SIGN_IN", "TEST_ADDRESSES", "DNS_SERVER", "DASHBOARD", "ALL_APPS", "COMMUNITY_APPS"]
-        #expect(Self.files.count >= (Edition.approvedApps == nil ? 18 : 10))
+        #expect(Self.files.count >= (Edition.approvedApps == nil ? 18 : 5))
         for (name, text) in Self.files {
             let topic = HelpContent.parse(text, id: name, conditions: all)
             #expect(topic != nil && topic?.steps.isEmpty == false && topic?.intro.isEmpty == false && topic?.title != topic?.id, "\(name)")

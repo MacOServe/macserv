@@ -1,6 +1,7 @@
 ---
 title: "Run PHP"
 symbol: chevron.left.forwardslash.chevron.right
+requires: SYSTEM_SERVICES
 order: 4
 ---
 

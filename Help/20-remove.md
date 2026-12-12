@@ -1,6 +1,7 @@
 ---
 title: "Move to another Mac, or remove MacServ"
 symbol: trash
+requires: SYSTEM_SERVICES
 order: 20
 ---
 
