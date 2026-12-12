@@ -29,6 +29,8 @@ Web serves websites from folders on this Mac.
 
 - **Use HTTPS** serves it with a certificate from MacServ Mini's own authority. Browsers warn about it until you trust it: click **Export HTTPS Certificate…**, double-click the saved file, and in Keychain Access set it to **Always Trust**. Other devices need the same file installed to trust it.
 - **Ask for a password** makes visitors sign in with a user name and password you choose. Only a scrambled form of the password is kept. Turn on HTTPS too when the site is shared, or the password crosses your network unprotected.
+- **Pages & Redirects…** sets a page to show for missing files (a file in the folder, like 404.html), and addresses that send visitors elsewhere (/old-page to /new-page, or to another site).
+- **Host name** makes a website answer only to that name. Names ending in .localhost, such as myapp.localhost, work on this Mac with nothing else to set up.
 - **Forward to a Program…** (beside Add Website) makes a website that passes requests to another program already running, such as a development server on port 3000.
 
 ## Tips

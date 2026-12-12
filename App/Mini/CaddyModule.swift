@@ -202,6 +202,7 @@ struct MiniSitesView: View {
     let module: CaddyModule
     let controller: ServiceController
     @State private var error: String?
+    @State private var editingExtras: WebSite?
 
     var body: some View {
         Form {
@@ -240,6 +241,8 @@ struct MiniSitesView: View {
                             TextField("Host name", text: binding(site, \.domainName), prompt: Text("any, or myapp.localhost"))
                                 .frame(maxWidth: 220)
                                 .help("Answer only to this name. Names ending in .localhost work on this Mac with nothing else set up.")
+                            Button("Pages & Redirects…") { editingExtras = module.sites.first { $0.id == site.id } ?? site }
+                                .help("A page for missing files, and addresses that send visitors elsewhere")
                             Toggle("Ask for a password", isOn: Binding(
                                 get: { module.logins[site.id] != nil },
                                 set: { on in
@@ -281,6 +284,11 @@ struct MiniSitesView: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(item: $editingExtras) { site in
+            SiteExtrasView(site: site) { updated in
+                change { try module.update(updated) }
+            }
+        }
     }
 
     private func binding<Value>(_ site: WebSite, _ keyPath: WritableKeyPath<WebSite, Value>) -> Binding<Value> {

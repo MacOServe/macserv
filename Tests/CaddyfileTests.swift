@@ -98,6 +98,34 @@ struct CaddyfileTests {
         #expect(!CaddyfileRenderer.render(sites: [bad]).contains("evil"))
     }
 
+    @Test func redirectsAndANotFoundPageAreWritten() {
+        var page = site("/a", port: 8080)
+        page.notFoundPage = "404.html"
+        var redirect = WebSite.Redirect()
+        redirect.urlPath = "/old/*"
+        redirect.target = "https://example.com/new"
+        redirect.permanent = false
+        page.redirects = [redirect]
+        let text = CaddyfileRenderer.render(sites: [page])
+        #expect(text.contains("redir \"/old/*\" \"https://example.com/new\" temporary"))
+        #expect(text.contains("handle_errors {\n\t\t@missing expression {err.status_code} == 404\n\t\trewrite @missing \"/404.html\"\n\t\tfile_server\n\t}"))
+        #expect(text.contains("redir") && text.range(of: "redir")!.lowerBound < text.range(of: "file_server\n")!.lowerBound)
+    }
+
+    @Test func badRedirectsAndPagesAreLeftOutRatherThanWritten() {
+        var page = site("/a", port: 8080)
+        page.notFoundPage = "../../secret"
+        for (from, to) in [("/x y", "/z"), ("/x", "javascript:alert(1)"), ("/x", "//evil.com"), ("/x", "/z\n}"), ("x", "/z")] {
+            var redirect = WebSite.Redirect()
+            redirect.urlPath = from
+            redirect.target = to
+            page.redirects = [redirect]
+            let text = CaddyfileRenderer.render(sites: [page])
+            #expect(!text.contains("redir"))
+            #expect(!text.contains("handle_errors"))
+        }
+    }
+
     @Test func withoutHTTPSAutomaticHTTPSStaysOff() {
         let text = CaddyfileRenderer.render(sites: [site("/a", port: 8080)])
         #expect(text.contains("auto_https off"))

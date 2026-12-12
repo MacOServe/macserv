@@ -39,6 +39,17 @@ enum CaddyfileRenderer {
             let bind = Self.isAddress(site.address) ? "\tbind \(site.address == "127.0.0.1" ? "127.0.0.1 ::1" : site.address)\n" : ""
             let tls = site.https ? "\ttls internal\n" : ""
             var body = site.isProxy ? "\t\(Self.proxy(site))\n" : "\troot * \(quoted(site.documentRoot))\n\t\(Self.serve(site))\n"
+            // Redirects come first, so they apply before anything is served; a "not found" page is the answer to a missing file.
+            var extras = ""
+            for redirect in site.redirects {
+                guard isRedirectPath(redirect.urlPath), isRedirectTarget(redirect.target) else { continue }
+                extras += "\tredir \(quoted(redirect.urlPath)) \(quoted(redirect.target)) \(redirect.permanent ? "permanent" : "temporary")\n"
+            }
+            if !site.isProxy, isPagePath(site.notFoundPage) {
+                let page = site.notFoundPage.hasPrefix("/") ? site.notFoundPage : "/" + site.notFoundPage
+                extras += "\thandle_errors {\n\t\t@missing expression {err.status_code} == 404\n\t\trewrite @missing \(quoted(page))\n\t\tfile_server\n\t}\n"
+            }
+            body = extras + body
             if let login = logins[site.id] {
                 // A website that should have a password never goes out without one: a damaged entry serves nothing.
                 body = login.isValid ? "\tbasic_auth {\n\t\t\(login.user) \(login.hash)\n\t}\n" + body
@@ -96,6 +107,22 @@ enum CaddyfileRenderer {
               parts.user == nil, parts.query == nil, parts.fragment == nil, parts.path.isEmpty || parts.path == "/" else { return nil }
         if let port = parts.port, !(1...65535).contains(port) { return nil }
         return "\(scheme)://\(host)" + (parts.port.map { ":\($0)" } ?? "")
+    }
+
+    /// A path on the website to send elsewhere: starts with a slash, plain characters only (a trailing * matches everything below).
+    static func isRedirectPath(_ value: String) -> Bool {
+        value.hasPrefix("/") && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._~/*%-".contains($0)) }
+    }
+
+    /// Where a redirect goes: another path on the website, or a web address.
+    static func isRedirectTarget(_ value: String) -> Bool {
+        guard value.hasPrefix("/") || value.hasPrefix("http://") || value.hasPrefix("https://") else { return false }
+        return !value.hasPrefix("//") && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._~:/?#[]@!$&'()*+,;=%-".contains($0)) }
+    }
+
+    /// The "not found" page: a file in the website's folder, named plainly and not climbing out of it.
+    static func isPagePath(_ value: String) -> Bool {
+        !value.isEmpty && !value.contains("..") && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._/-".contains($0)) }
     }
 
     /// A numeric address, so nothing else can be slipped into the line.
