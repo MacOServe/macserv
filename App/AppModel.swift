@@ -268,7 +268,9 @@ final class AppModel {
         self.activity = activity
         self.userHost = host
         self.context = context
-        services = [ServiceController(module: CaddyModule(), context: context)]
+        var services = [ServiceController(module: CaddyModule(), context: context)]
+        if ValkeyMiniModule.isBundled { services.append(ServiceController(module: ValkeyMiniModule(), context: context)) }
+        self.services = services
         keepAwake = KeepAwake(helper: host, activity: activity)
         monitor = Monitor(services: services, managedFormulae: { [] })
         monitor.activeServices = { [weak self] in self?.activeServices ?? [] }

@@ -127,6 +127,7 @@ targets:
       - path: App/Backups/Config
 #if !SYSTEM_SERVICES
       - path: App/Mini/CaddyfileRenderer.swift
+      - path: App/Mini/ValkeyClient.swift
 #endif
       - path: App/Views/HelpContent.swift
       - path: Profiles
