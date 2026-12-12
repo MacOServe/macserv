@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -320,3 +321,4 @@ private struct BackupLogSheet: View {
         .onAppear { text = model.tasks.log(of: task) }
     }
 }
+#endif

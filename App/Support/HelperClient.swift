@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 import Observation
 import ServiceManagement
@@ -440,3 +441,4 @@ final class HelperClient {
         return connection
     }
 }
+#endif

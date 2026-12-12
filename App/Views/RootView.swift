@@ -2,16 +2,18 @@ import SwiftUI
 
 enum SidebarItem: Hashable {
     case overview
+    #if SYSTEM_SERVICES
     case certificates
+    #endif
     #if SYSTEM_SERVICES
     case containers
     case fileSharing
     case users
     case builtIn
     #endif
+    #if SYSTEM_SERVICES
     case tasks
     case backups
-    #if SYSTEM_SERVICES
     case power
     case apps
     #endif
@@ -48,7 +50,9 @@ struct RootView: View {
                         Image(systemName: "server.rack")
                     }
                     .tag(SidebarItem.overview)
+                    #if SYSTEM_SERVICES
                     Label("Certificates", systemImage: "checkmark.seal").tag(SidebarItem.certificates)
+                    #endif
                 }
                 Section("Services") {
                     // PHP lives in Web's PHP tab.
@@ -93,8 +97,10 @@ struct RootView: View {
                     #if SYSTEM_SERVICES
                     Label("Built-in Services", systemImage: "macwindow.on.rectangle").tag(SidebarItem.builtIn)
                     #endif
+                    #if SYSTEM_SERVICES
                     Label("Scheduled Tasks", systemImage: "calendar.badge.clock").tag(SidebarItem.tasks)
                     Label("Backups", systemImage: "externaldrive.badge.timemachine").tag(SidebarItem.backups)
+                    #endif
                     #if SYSTEM_SERVICES
                     Label {
                         HStack {
@@ -138,8 +144,10 @@ struct RootView: View {
             switch selection {
             case .overview, nil:
                 OverviewView(selection: $selection)
+            #if SYSTEM_SERVICES
             case .certificates:
                 CertificatesView()
+            #endif
             #if SYSTEM_SERVICES
             case .containers:
                 ContainersView()
@@ -150,10 +158,12 @@ struct RootView: View {
             case .builtIn:
                 BuiltInView(selection: $selection)
             #endif
+            #if SYSTEM_SERVICES
             case .tasks:
                 TasksView()
             case .backups:
                 BackupsView(selection: $selection)
+            #endif
             #if SYSTEM_SERVICES
             case .power:
                 PowerView()
@@ -197,6 +207,7 @@ struct RootView: View {
             Text("\(moveError ?? "") Drag MacServ to Applications in the Finder instead.")
         }
         .onAppear { offerMove = ApplicationsFolder.shouldOfferMove }
+        #if SYSTEM_SERVICES
         .task {
             // Notice when the user approves the helper in System Settings.
             while !Task.isCancelled {
@@ -209,6 +220,7 @@ struct RootView: View {
                 await model.runStartupTasks()
             }
         }
+        #endif
     }
 }
 

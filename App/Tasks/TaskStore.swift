@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import AppKit
 import Observation
 
@@ -175,3 +176,4 @@ enum TerminalCommand {
         } catch {}
     }
 }
+#endif

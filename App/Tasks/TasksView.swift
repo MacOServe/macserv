@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import ServiceManagement
 import SwiftUI
 
@@ -266,3 +267,4 @@ private struct TaskLogSheet: View {
         .onAppear { text = model.tasks.log(of: task) }
     }
 }
+#endif

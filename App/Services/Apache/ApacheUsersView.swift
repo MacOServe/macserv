@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// People who can log in to websites' realms. Changes are kept in the settings draft until Save.
@@ -172,3 +173,4 @@ private struct PasswordSheet: View {
         }
     }
 }
+#endif

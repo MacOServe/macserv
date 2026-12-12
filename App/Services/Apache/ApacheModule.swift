@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// Apache web service (Homebrew's httpd), configured entirely by MacServ.
@@ -360,3 +361,4 @@ struct PHPChoice: Identifiable, Hashable {
     let id: String
     let title: String
 }
+#endif

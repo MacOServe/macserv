@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 
 /// Settings › Helper › Remove MacServ from This Mac: undoes what MacServ set up.
@@ -142,3 +143,4 @@ enum Uninstaller {
         return names.sorted()
     }
 }
+#endif

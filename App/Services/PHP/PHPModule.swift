@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// PHP through PHP-FPM: one launchd job per PHP version, each listening on its own Unix socket.
@@ -269,3 +270,4 @@ final class PHPModule: ServiceModule {
         activity.add(displayName, "Built \(name) for \(versionTitle).")
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 // MARK: - Sites pane
@@ -725,3 +726,4 @@ struct WebFolderAccessRow: View {
         await check()
     }
 }
+#endif

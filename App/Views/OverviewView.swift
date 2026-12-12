@@ -58,6 +58,7 @@ struct OverviewView: View {
                     #endif
                 }
 
+                #if SYSTEM_SERVICES
                 Text("This Mac").font(.title2.bold())
                 LazyVGrid(columns: columns, spacing: 16) {
                     #if SYSTEM_SERVICES
@@ -81,6 +82,7 @@ struct OverviewView: View {
                     }
                     #endif
                 }
+                #endif
 
                 #if SYSTEM_SERVICES
                 Text("Packages").font(.title2.bold())
@@ -105,8 +107,8 @@ struct OverviewView: View {
             #if SYSTEM_SERVICES
             await model.builtIn.refresh()
             #endif
-            await model.tasks.refresh()
             #if SYSTEM_SERVICES
+            await model.tasks.refresh()
             if model.components.isEnabled(.fileSharing) { await model.fileSharing.refresh() }
             #endif
         }

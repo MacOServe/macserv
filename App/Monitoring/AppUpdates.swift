@@ -34,10 +34,14 @@ final class AppUpdates {
 
     /// Installed by Homebrew's cask, so Homebrew should update it too.
     var installedWithHomebrew: Bool {
+        #if SYSTEM_SERVICES
         Homebrew.candidatePaths.contains { brew in
             let prefix = ((brew as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent
             return FileManager.default.fileExists(atPath: prefix + "/Caskroom/macserv")
         }
+        #else
+        false
+        #endif
     }
 
     static let homebrewCommand = "brew upgrade --cask macserv"

@@ -3,14 +3,31 @@ import SwiftUI
 /// What a service module gets to work with.
 @MainActor
 struct ServiceContext {
+    let activity: ActivityLog
+    /// What `ServiceController` runs jobs and finds software through.
+    let host: any ServiceHost
+    let packages: any PackageSource
+
+    #if SYSTEM_SERVICES
     let homebrew: Homebrew
     let helper: HelperClient
-    let activity: ActivityLog
     let certificates: CertificateStore
 
-    /// What `ServiceController` runs jobs and finds software through (the helper and Homebrew here).
-    var host: any ServiceHost { helper }
-    var packages: any PackageSource { homebrew }
+    init(homebrew: Homebrew, helper: HelperClient, activity: ActivityLog, certificates: CertificateStore) {
+        self.homebrew = homebrew
+        self.helper = helper
+        self.activity = activity
+        self.certificates = certificates
+        host = helper
+        packages = homebrew
+    }
+    #else
+    init(host: any ServiceHost, packages: any PackageSource, activity: ActivityLog) {
+        self.host = host
+        self.packages = packages
+        self.activity = activity
+    }
+    #endif
 }
 
 /// Something that stops a service from running properly (another program on its port, a

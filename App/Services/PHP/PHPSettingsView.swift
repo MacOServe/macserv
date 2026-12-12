@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// Settings for the PHP service: which PHP versions run, their php.ini settings, and extensions.
@@ -388,3 +389,4 @@ private struct PHPExtensionsPane: View {
         }
     }
 }
+#endif

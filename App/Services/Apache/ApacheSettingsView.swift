@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// Server Admin-style settings for the web service: General and Modules panes, with Save and Revert.
@@ -353,3 +354,4 @@ private struct ApacheCachingPane: View {
         .formStyle(.grouped)
     }
 }
+#endif

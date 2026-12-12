@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 
 /// Adding and removing websites, for whatever needs one (an app, the dashboard, the sign-in page).
@@ -35,3 +36,4 @@ extension AppModel {
         return site.flatMap { $0.usesIsolatedPHP ? $0.phpAccount : nil }
     }
 }
+#endif

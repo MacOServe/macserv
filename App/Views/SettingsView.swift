@@ -12,17 +12,21 @@ struct SettingsView: View {
             GeneralSettingsView()
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag(Tab.general)
+            #if SYSTEM_SERVICES
             ComponentsView()
                 .tabItem { Label("Components", systemImage: "square.stack.3d.up") }
                 .tag(Tab.components)
+            #endif
             #if DASHBOARD
             DashboardSettingsView()
                 .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
                 .tag(Tab.dashboard)
             #endif
+            #if SYSTEM_SERVICES
             HelperView()
                 .tabItem { Label("Helper", systemImage: "lock.shield") }
                 .tag(Tab.helper)
+            #endif
         }
         .frame(width: 600, height: 560)
     }

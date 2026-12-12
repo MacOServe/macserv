@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import CryptoKit
 import Foundation
 import Observation
@@ -421,3 +422,4 @@ final class CertificateStore {
         try await body(scratch)
     }
 }
+#endif

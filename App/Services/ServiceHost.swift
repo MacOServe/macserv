@@ -45,5 +45,7 @@ protocol PackageSource: AnyObject {
     func rollBack(_ name: String) async throws
 }
 
+#if SYSTEM_SERVICES
 extension HelperClient: ServiceHost {}
 extension Homebrew: PackageSource {}
+#endif

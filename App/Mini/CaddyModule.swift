@@ -1,0 +1,197 @@
+#if !SYSTEM_SERVICES
+import AppKit
+import SwiftUI
+
+/// Web, for the sandboxed edition: the Caddy inside the app serves the folders you choose.
+@MainActor @Observable
+final class CaddyModule: ServiceModule {
+    let id = "caddy"
+    let displayName = "Web"
+    let symbolName = "globe"
+    let summary = "Serves your websites from folders you choose, using the Caddy web server inside this app."
+
+    static let label = "com.macserv.mini.caddy"
+    private static let settingsName = "sites"
+    private static let bookmarksName = "site-bookmarks"
+
+    private(set) var sites: [WebSite]
+    private var bookmarks: [UUID: Data]
+    /// Folders whose access is open, so Caddy (a child of this app) can read them.
+    private var open: [UUID: URL] = [:]
+
+    init() {
+        sites = SettingsFile.load([WebSite].self, name: Self.settingsName) ?? []
+        bookmarks = SettingsFile.load([UUID: Data].self, name: Self.bookmarksName) ?? [:]
+    }
+
+    // MARK: Sites
+
+    /// Adds a site for a folder (chosen in an open panel, so the app may read it).
+    func addSite(folder: URL) throws {
+        let data = try folder.bookmarkData(options: .withSecurityScope)
+        var site = WebSite()
+        site.domainName = ""
+        site.documentRoot = folder.path
+        site.port = nextFreePort()
+        site.folderListing = true
+        sites.append(site)
+        bookmarks[site.id] = data
+        try save()
+    }
+
+    func removeSite(_ id: UUID) throws {
+        open[id]?.stopAccessingSecurityScopedResource()
+        open[id] = nil
+        sites.removeAll { $0.id == id }
+        bookmarks[id] = nil
+        try save()
+    }
+
+    func update(_ site: WebSite) throws {
+        guard let index = sites.firstIndex(where: { $0.id == site.id }) else { return }
+        sites[index] = site
+        try save()
+    }
+
+    private func nextFreePort() -> Int {
+        var port = 8080
+        while sites.contains(where: { $0.port == port }) { port += 1 }
+        return port
+    }
+
+    private func save() throws {
+        try SettingsFile.save(sites, name: Self.settingsName)
+        try SettingsFile.save(bookmarks, name: Self.bookmarksName)
+    }
+
+    // MARK: ServiceModule
+
+    var formulae: [String] { [] }
+
+    static var caddyPath: String { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/caddy").path }
+    static var directory: URL { SettingsFile.directory }
+    static var caddyfile: String { directory.appendingPathComponent("Caddyfile").path }
+
+    func daemons(in context: ServiceContext) throws -> [DaemonSpec] {
+        [DaemonSpec(label: Self.label,
+                    programArguments: [Self.caddyPath, "run", "--config", Self.caddyfile, "--adapter", "caddyfile"],
+                    workingDirectory: Self.directory.path,
+                    environment: ["XDG_DATA_HOME": Self.directory.appendingPathComponent("data").path,
+                                  "XDG_CONFIG_HOME": Self.directory.appendingPathComponent("config").path])]
+    }
+
+    var addresses: [URL] {
+        sites.filter(\.isEnabled).compactMap { URL(string: "http://localhost:\($0.port)/") }
+    }
+
+    func logFiles(in context: ServiceContext) -> [String] { [UserServiceHost.logPath(for: Self.label)] }
+
+    @discardableResult
+    func applyConfiguration(in context: ServiceContext) async throws -> Bool {
+        let ports = sites.filter(\.isEnabled).map(\.port)
+        guard Set(ports).count == ports.count else { throw MacServError("Two websites use the same port. Give each its own.") }
+        for site in sites where site.isEnabled && open[site.id] == nil {
+            guard let data = bookmarks[site.id] else { throw MacServError("MacServe Mini lost access to \(site.documentRoot). Remove the site and add it again.") }
+            var stale = false
+            let url = try URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale)
+            guard url.startAccessingSecurityScopedResource() else {
+                throw MacServError("MacServe Mini can't open \(url.path) any more. Remove the site and add it again.")
+            }
+            open[site.id] = url
+            if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) { bookmarks[site.id] = fresh; try save() }
+        }
+        let text = Self.render(sites: sites)
+        let existing = FileManager.default.contents(atPath: Self.caddyfile)
+        guard existing != Data(text.utf8) else { return false }
+        try await context.host.writeFile(Self.caddyfile, contents: Data(text.utf8), mode: 0o644)
+        let check = try await ProcessRunner.run(Self.caddyPath, ["validate", "--config", Self.caddyfile, "--adapter", "caddyfile"], timeout: .seconds(20))
+        guard check.exitCode == 0 else {
+            if let existing { try await context.host.writeFile(Self.caddyfile, contents: existing, mode: 0o644) }
+            throw MacServError("Caddy rejected the configuration: \(check.stderr.trimmingCharacters(in: .whitespacesAndNewlines))")
+        }
+        return true
+    }
+
+    /// The Caddyfile for the enabled sites. Each listens on its own port (and, if it has a name, only for that name).
+    static func render(sites: [WebSite]) -> String {
+        var text = "{\n\tadmin off\n\tauto_https off\n}\n"
+        for site in sites where site.isEnabled {
+            let host = site.domainName.isEmpty ? "" : site.domainName
+            let root = site.documentRoot.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            text += "\nhttp://\(host):\(site.port) {\n\troot * \"\(root)\"\n\tfile_server\(site.folderListing ? " browse" : "")\n}\n"
+        }
+        return text
+    }
+
+    func makeSettingsView(controller: ServiceController) -> AnyView {
+        AnyView(MiniSitesView(module: self, controller: controller))
+    }
+}
+
+struct MiniSitesView: View {
+    let module: CaddyModule
+    let controller: ServiceController
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            Section {
+                if module.sites.isEmpty {
+                    Text("No websites yet. Add a folder with an index.html in it.").foregroundStyle(.secondary)
+                }
+                ForEach(module.sites) { site in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(URL(fileURLWithPath: site.documentRoot).lastPathComponent).font(.headline)
+                            Spacer()
+                            if let url = URL(string: "http://localhost:\(site.port)/"), controller.isRunning, site.isEnabled {
+                                Link("Open", destination: url)
+                            }
+                            Button("Remove", role: .destructive) { change { try module.removeSite(site.id) } }
+                        }
+                        Text(site.documentRoot).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        HStack {
+                            Toggle("On", isOn: binding(site, \.isEnabled))
+                            Stepper("Port \(site.port)", value: binding(site, \.port), in: 1024...65535)
+                            Toggle("Show folder listing", isOn: binding(site, \.folderListing))
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                Button("Add Website…") { add() }
+            } header: {
+                Text("Websites")
+            } footer: {
+                Text("Each website is a folder, served on its own port on this Mac (and the local network).").foregroundStyle(.secondary)
+            }
+            if let error {
+                Section { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func binding<Value>(_ site: WebSite, _ keyPath: WritableKeyPath<WebSite, Value>) -> Binding<Value> {
+        Binding(get: { module.sites.first { $0.id == site.id }?[keyPath: keyPath] ?? site[keyPath: keyPath] },
+                set: { value in
+                    var updated = module.sites.first { $0.id == site.id } ?? site
+                    updated[keyPath: keyPath] = value
+                    change { try module.update(updated) }
+                })
+    }
+
+    private func add() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.prompt = "Serve This Folder"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        change { try module.addSite(folder: url) }
+    }
+
+    private func change(_ edit: () throws -> Void) {
+        do { try edit(); error = nil } catch { self.error = error.localizedDescription; return }
+        Task { if await !controller.applySettings() { error = controller.lastError } }
+    }
+}
+#endif

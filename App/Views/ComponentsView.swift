@@ -148,6 +148,7 @@ final class ComponentSettings {
     }
 }
 
+#if SYSTEM_SERVICES
 struct ComponentsView: View {
     @Environment(AppModel.self) private var model
     @State private var turningOff: Component?
@@ -221,3 +222,4 @@ struct ComponentsView: View {
         }
     }
 }
+#endif

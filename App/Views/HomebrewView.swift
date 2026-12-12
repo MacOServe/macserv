@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 struct HomebrewView: View {
@@ -164,3 +165,4 @@ private struct FormulaRow: View {
         }
     }
 }
+#endif

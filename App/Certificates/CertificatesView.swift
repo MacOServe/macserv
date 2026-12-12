@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -466,3 +467,4 @@ private struct ShowRequestSheet: View {
         .frame(width: 560)
     }
 }
+#endif

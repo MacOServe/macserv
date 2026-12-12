@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 struct HelperView: View {
@@ -157,3 +158,4 @@ private struct RemoveMacServView: View {
         .interactiveDismissDisabled(step != nil)
     }
 }
+#endif
