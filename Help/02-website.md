@@ -25,8 +25,15 @@ Web serves websites from folders on this Mac.
 1. Click **Start** on Web's Overview. Open a site with **Open**.
 1. To remove a website, click **Remove**. Its folder isn't touched.
 
+## More for each website
+
+- **Use HTTPS** serves it with a certificate from MacServ Mini's own authority. Browsers warn about it until you trust it: click **Export HTTPS Certificate…**, double-click the saved file, and in Keychain Access set it to **Always Trust**. Other devices need the same file installed to trust it.
+- **Ask for a password** makes visitors sign in with a user name and password you choose. Only a scrambled form of the password is kept. Turn on HTTPS too when the site is shared, or the password crosses your network unprotected.
+- **Forward to a Program…** (beside Add Website) makes a website that passes requests to another program already running, such as a development server on port 3000.
+
 ## Tips
 
-- Once a site is shared, other devices on your network reach it at this Mac's address and its port, such as http://your-mac.local:8080/.
+- Once a site is shared, other devices on your network reach it at this Mac's address and its port, such as http://your-mac.local:8080/. The **Sharing** page lists those links, and opens the System Settings pages for macOS's own sharing (File Sharing, Remote Login and so on).
+- Valkey, if your copy of MacServ Mini includes it, is a fast in-memory store for apps (caching, sessions, queues). Start it from its own page; apps connect with the password shown there.
 - MacServ Mini can only read the folders you choose. If a folder is moved or deleted, remove the website and add it again.
 #endif
