@@ -148,7 +148,7 @@ final class CaddyModule: ServiceModule {
 
     private func nextFreePort() -> Int {
         var port = 8080
-        while sites.contains(where: { $0.port == port }) || SystemChecks.isPortInUse(port) { port += 1 }
+        while sites.contains(where: { $0.port == port }) || ProxyPresets.isListening(port) { port += 1 }
         return port
     }
 
@@ -205,7 +205,7 @@ final class CaddyModule: ServiceModule {
     func conflicts(in context: ServiceContext, isRunning: Bool) async -> [ServiceConflict] {
         guard !isRunning else { return [] }
         return sites.filter(\.isEnabled).compactMap { site in
-            guard SystemChecks.isPortInUse(site.port) else { return nil }
+            guard ProxyPresets.isListening(site.port) else { return nil }
             return ServiceConflict(id: "port-\(site.port)",
                                    message: "Port \(site.port) (\(site.displayName)) is already in use by another program. Quit it, or give the website another port.")
         }
