@@ -47,6 +47,11 @@ struct WebsitesView: View {
             } footer: {
                 Text("Green means the website is answering now.").foregroundStyle(.secondary)
             }
+            Section {
+                OpenAtLoginToggle()
+            } footer: {
+                Text("Websites only run while \(Edition.productName) is open. Opened at login, it stays in the menu bar without a window.").foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .navigationTitle("Websites")

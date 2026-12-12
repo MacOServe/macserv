@@ -13,7 +13,8 @@ The edition file (JSON):
       "leave_out": ["App/Services/MariaDB/"],  // files (or folders, ending in /) this edition doesn't have, and the tests of them
       "product_name": "MacServ",         // what the app is called on screen
       "system_services": true,           // keep what needs the root helper and Homebrew (databases, containers, file sharing…)
-      "keep": ["README.md"]              // files in DESTINATION to leave alone (optional)
+      "keep": ["README.md"],             // files in DESTINATION to leave alone (optional)
+      "overlay": "Edition/Overlay"       // a folder in DESTINATION whose files replace the copy's, same paths (optional; list it in "keep")
     }
 
 DESTINATION is made (or, if it's already an edition, refreshed): everything in it is replaced
@@ -140,6 +141,18 @@ def main():
             f.write(data)
         shutil.copymode(os.path.join(source, relative), target)
         copied += 1
+
+    # The edition's own versions of files (its app icon, say): a folder of the destination, laid over the copy.
+    overlay = edition.get("overlay")
+    if overlay:
+        root = os.path.join(destination, overlay)
+        if not os.path.isdir(root):
+            fail(f"overlay: {overlay} isn't a folder in the destination")
+        for folder, _, names in os.walk(root):
+            for name in names:
+                target = os.path.join(destination, os.path.relpath(os.path.join(folder, name), root))
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                shutil.copyfile(os.path.join(folder, name), target)
 
     # The edition's settings.
     path = os.path.join(destination, "Shared/Edition.swift")
