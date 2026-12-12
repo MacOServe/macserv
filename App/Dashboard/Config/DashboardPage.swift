@@ -195,7 +195,7 @@ function render(content, status) {
     const disk = 1 - status.disk.free / Math.max(1, status.disk.total);
     card("Disk free", bytes(status.disk.free), "Of " + bytes(status.disk.total), disk);
   }
-  if (content) {
+  if (content && \#(Edition.usesSystemServices)) {
     card("Updates", content.updates === 0 ? "None" : String(content.updates),
          content.updates === 1 ? "A package can be upgraded in MacServ" : content.updates > 1 ? "Packages can be upgraded in MacServ" : "Everything is up to date");
   }
