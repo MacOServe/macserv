@@ -84,6 +84,15 @@ final class CaddyModule: ServiceModule {
         try SettingsFile.save(bookmarks, name: Self.bookmarksName)
     }
 
+    /// True if the web server inside the app has PHP (FrankenPHP rather than plain Caddy).
+    static var supportsPHP: Bool {
+        let marker = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/engine.txt")
+        return (try? String(contentsOf: marker, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) == "frankenphp"
+    }
+
+    /// What a website's `phpVersion` is when it runs PHP: there's only the one built into the web server.
+    static let builtInPHP = "built-in"
+
     // MARK: ServiceModule
 
     var formulae: [String] { [] }
@@ -162,6 +171,15 @@ struct MiniSitesView: View {
                             Toggle("On", isOn: binding(site, \.isEnabled))
                             Stepper("Port \(site.port)", value: binding(site, \.port), in: 1024...65535)
                             Toggle("Show folder listing", isOn: binding(site, \.folderListing))
+                            if CaddyModule.supportsPHP {
+                                Toggle("Run PHP", isOn: Binding(
+                                    get: { !(module.sites.first { $0.id == site.id } ?? site).phpVersion.isEmpty },
+                                    set: { on in
+                                        var updated = module.sites.first { $0.id == site.id } ?? site
+                                        updated.phpVersion = on ? CaddyModule.builtInPHP : ""
+                                        change { try module.update(updated) }
+                                    }))
+                            }
                             Toggle("Share on the local network", isOn: Binding(
                                 get: { (module.sites.first { $0.id == site.id } ?? site).address.isEmpty },
                                 set: { shared in
