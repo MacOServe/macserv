@@ -33,6 +33,7 @@ final class CaddyModule: ServiceModule {
         site.domainName = ""
         site.documentRoot = folder.path
         site.port = nextFreePort()
+        site.address = Self.thisMacOnly
         site.folderListing = true
         sites.append(site)
         bookmarks[site.id] = data
@@ -49,6 +50,9 @@ final class CaddyModule: ServiceModule {
         try save()
         return site.id
     }
+
+    /// A new website answers only on this Mac until it's shared on the network.
+    static let thisMacOnly = "127.0.0.1"
 
     /// True for sites the app made for itself, which Web's list leaves alone.
     func isInternal(_ site: WebSite) -> Bool {
@@ -158,6 +162,13 @@ struct MiniSitesView: View {
                             Toggle("On", isOn: binding(site, \.isEnabled))
                             Stepper("Port \(site.port)", value: binding(site, \.port), in: 1024...65535)
                             Toggle("Show folder listing", isOn: binding(site, \.folderListing))
+                            Toggle("Share on the local network", isOn: Binding(
+                                get: { (module.sites.first { $0.id == site.id } ?? site).address.isEmpty },
+                                set: { shared in
+                                    var updated = module.sites.first { $0.id == site.id } ?? site
+                                    updated.address = shared ? "" : CaddyModule.thisMacOnly
+                                    change { try module.update(updated) }
+                                }))
                         }
                     }
                     .padding(.vertical, 2)

@@ -109,7 +109,8 @@ final class MiniDashboard {
         var content = DashboardContent(title: settings.title.isEmpty ? (Host.current().localizedName ?? "Server") : settings.title)
         let host = (SCDynamicStoreCopyLocalHostName(nil) as String?).flatMap(DashboardPaths.bonjourDomain(localHostName:)) ?? "localhost"
         if let module = model.controller(id: "caddy")?.module as? CaddyModule {
-            for site in module.sites where site.isEnabled && !module.isInternal(site) {
+            // Only websites shared on the network get a tile: the page is for other devices.
+            for site in module.sites where site.isEnabled && !module.isInternal(site) && site.address.isEmpty {
                 let name = site.domainName.isEmpty ? URL(fileURLWithPath: site.documentRoot).lastPathComponent : site.domainName
                 content.tiles.append(.init(id: site.id.uuidString.lowercased(), name: name, url: "http://\(host):\(site.port)/",
                                            group: .websites, kind: "Website", colour: DashboardContent.colour(for: name)))

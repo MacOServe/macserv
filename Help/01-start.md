@@ -30,6 +30,6 @@ MacServe Mini serves websites from folders on this Mac, to this Mac and to other
 
 ## Tips
 
-- Each website has its own port (8080, 8081…). Other devices on your network use this Mac's address followed by the port.
+- Each website has its own port (8080, 8081…) and starts out answering only on this Mac. Turn on **Share on the local network** for a website and other devices use this Mac's address followed by the port.
 - Overview shows everything at a glance, with alerts at the top.
 #endif

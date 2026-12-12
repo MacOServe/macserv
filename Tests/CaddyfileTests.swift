@@ -24,6 +24,14 @@ struct CaddyfileTests {
         #expect(!text.contains("8082"))
     }
 
+    @Test func aWebsiteForThisMacOnlyIsBoundToIt() {
+        var local = site("/a", port: 8080)
+        local.address = "127.0.0.1"
+        #expect(CaddyfileRenderer.render(sites: [local]).contains("http://:8080 {\n\tbind 127.0.0.1\n\troot * \"/a\""))
+        local.address = "1.2.3.4\n}\nevil"   // anything but an address is ignored
+        #expect(!CaddyfileRenderer.render(sites: [local]).contains("bind"))
+    }
+
     @Test func quotesAndNewlinesInFolderNamesCantBreakOut() {
         let text = CaddyfileRenderer.render(sites: [site("/a\"b\\c\n}\nevil", port: 8080)])
         #expect(text.contains("root * \"/a\\\"b\\\\c}evil\""))

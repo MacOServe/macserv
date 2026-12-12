@@ -7,7 +7,9 @@ enum CaddyfileRenderer {
         var text = "{\n\tadmin off\n\tauto_https off\n}\n"
         for site in sites where site.isEnabled {
             let root = quoted(site.documentRoot)
-            text += "\nhttp://\(site.domainName):\(site.port) {\n\troot * \(root)\n\tfile_server\(site.folderListing ? " browse" : "")\n}\n"
+            // An address makes the website answer only there (127.0.0.1: this Mac only); empty is every address.
+            let bind = Self.isAddress(site.address) ? "\tbind \(site.address)\n" : ""
+            text += "\nhttp://\(site.domainName):\(site.port) {\n\(bind)\troot * \(root)\n\tfile_server\(site.folderListing ? " browse" : "")\n}\n"
         }
         return text
     }
@@ -16,6 +18,11 @@ enum CaddyfileRenderer {
     static func quoted(_ value: String) -> String {
         let clean = value.filter { $0 != "\n" && $0 != "\r" }
         return "\"" + clean.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
+
+    /// A numeric address, so nothing else can be slipped into the line.
+    static func isAddress(_ value: String) -> Bool {
+        !value.isEmpty && value.allSatisfy { $0.isHexDigit || $0 == "." || $0 == ":" }
     }
 
     /// Two enabled websites can't share a port.
