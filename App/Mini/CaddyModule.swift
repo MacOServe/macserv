@@ -88,8 +88,7 @@ final class CaddyModule: ServiceModule {
 
     @discardableResult
     func applyConfiguration(in context: ServiceContext) async throws -> Bool {
-        let ports = sites.filter(\.isEnabled).map(\.port)
-        guard Set(ports).count == ports.count else { throw MacServError("Two websites use the same port. Give each its own.") }
+        guard CaddyfileRenderer.duplicatePort(in: sites) == nil else { throw MacServError("Two websites use the same port. Give each its own.") }
         for site in sites where site.isEnabled && open[site.id] == nil {
             guard let data = bookmarks[site.id] else { throw MacServError("MacServe Mini lost access to \(site.documentRoot). Remove the site and add it again.") }
             var stale = false
@@ -100,7 +99,7 @@ final class CaddyModule: ServiceModule {
             open[site.id] = url
             if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) { bookmarks[site.id] = fresh; try save() }
         }
-        let text = Self.render(sites: sites)
+        let text = CaddyfileRenderer.render(sites: sites)
         let existing = FileManager.default.contents(atPath: Self.caddyfile)
         guard existing != Data(text.utf8) else { return false }
         try await context.host.writeFile(Self.caddyfile, contents: Data(text.utf8), mode: 0o644)
@@ -110,17 +109,6 @@ final class CaddyModule: ServiceModule {
             throw MacServError("Caddy rejected the configuration: \(check.stderr.trimmingCharacters(in: .whitespacesAndNewlines))")
         }
         return true
-    }
-
-    /// The Caddyfile for the enabled sites. Each listens on its own port (and, if it has a name, only for that name).
-    static func render(sites: [WebSite]) -> String {
-        var text = "{\n\tadmin off\n\tauto_https off\n}\n"
-        for site in sites where site.isEnabled {
-            let host = site.domainName.isEmpty ? "" : site.domainName
-            let root = site.documentRoot.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-            text += "\nhttp://\(host):\(site.port) {\n\troot * \"\(root)\"\n\tfile_server\(site.folderListing ? " browse" : "")\n}\n"
-        }
-        return text
     }
 
     func makeSettingsView(controller: ServiceController) -> AnyView {

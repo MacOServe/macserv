@@ -125,6 +125,9 @@ targets:
       - path: App/Apps/Config
       - path: App/BuiltIn/SystemInfo.swift
       - path: App/Backups/Config
+#if !SYSTEM_SERVICES
+      - path: App/Mini/CaddyfileRenderer.swift
+#endif
       - path: App/Views/HelpContent.swift
       - path: Profiles
         type: folder
