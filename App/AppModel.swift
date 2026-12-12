@@ -7,13 +7,17 @@ final class AppModel {
     let helper: HelperClient
     let homebrew: Homebrew
     let certificates: CertificateStore
+    #if SYSTEM_SERVICES
     let containers: ContainerStore
     let fileSharing: FileSharingStore
     let directory: DirectoryStore
     let builtIn: BuiltInStore
+    #endif
     let tasks: TaskStore
     let backups: BackupsStore
+    #if SYSTEM_SERVICES
     let power: PowerStore
+    #endif
     let apps: AppsStore
     #if DASHBOARD
     let dashboard: DashboardStore
@@ -32,22 +36,30 @@ final class AppModel {
     @discardableResult
     func stop(_ component: Component) async -> Bool {
         switch component {
-        case .web, .php, .mariadb, .postgresql, .valkey:
+        case .web, .php:
             guard let controller = controller(id: component.rawValue), controller.isRunning else { return true }
             await controller.stop()
             return !controller.isRunning
+        #if SYSTEM_SERVICES
+        case .mariadb, .postgresql, .valkey:
+            guard let controller = controller(id: component.rawValue), controller.isRunning else { return true }
+            await controller.stop()
+            return !controller.isRunning
+        #endif
         #if SIGN_IN
         case .signIn:
             guard let controller = controller(id: component.rawValue), controller.isRunning else { return true }
             await controller.stop()
             return !controller.isRunning
         #endif
+        #if SYSTEM_SERVICES
         case .containers:
             if containers.systemRunning { await containers.stopSystem() }
             return !containers.systemRunning
         case .fileSharing:
             if fileSharing.isEnabled { await fileSharing.setEnabled(false) }
             return !fileSharing.isEnabled
+        #endif
         }
     }
     let monitor: Monitor
@@ -63,13 +75,17 @@ final class AppModel {
         let context = ServiceContext(homebrew: homebrew, helper: helper, activity: activity, certificates: certificates)
         self.activity = activity
         self.certificates = certificates
+        #if SYSTEM_SERVICES
         containers = ContainerStore(homebrew: homebrew, activity: activity)
         fileSharing = FileSharingStore(helper: helper, activity: activity)
         directory = DirectoryStore(helper: helper, activity: activity)
         builtIn = BuiltInStore(helper: helper, activity: activity)
+        #endif
         tasks = TaskStore(helper: helper, activity: activity)
         backups = BackupsStore(tasks: tasks)
+        #if SYSTEM_SERVICES
         power = PowerStore(helper: helper, activity: activity)
+        #endif
         apps = AppsStore(activity: activity)
         #if DASHBOARD
         dashboard = DashboardStore(helper: helper, activity: activity)
@@ -89,10 +105,12 @@ final class AppModel {
         var services = [
             ServiceController(module: apache, context: context),
             ServiceController(module: php, context: context),
-            ServiceController(module: MariaDBModule(), context: context),
-            ServiceController(module: PostgreSQLModule(), context: context),
-            ServiceController(module: ValkeyModule(), context: context),
         ]
+        #if SYSTEM_SERVICES
+        services.append(ServiceController(module: MariaDBModule(), context: context))
+        services.append(ServiceController(module: PostgreSQLModule(), context: context))
+        services.append(ServiceController(module: ValkeyModule(), context: context))
+        #endif
         #if SIGN_IN
         services.append(ServiceController(module: signIn, context: context))
         signIn.websites = { [weak apache] in apache?.settings.sites ?? [] }
@@ -101,10 +119,14 @@ final class AppModel {
         keepAwake = KeepAwake(helper: helper, activity: activity)
         monitor = Monitor(services: services, certificates: certificates, homebrew: homebrew, managedFormulae: { [] })
         monitor.managedFormulae = { [weak self] in self?.managedFormulae ?? [] }
+        #if SYSTEM_SERVICES
         monitor.containers = containers
+        #endif
         monitor.tasks = tasks
         monitor.activeServices = { [weak self] in self?.activeServices ?? [] }
+        #if SYSTEM_SERVICES
         monitor.containersEnabled = { [weak self] in self?.components.isEnabled(.containers) ?? true }
+        #endif
         monitor.every30Seconds = { [weak self] in
             guard let self else { return }
             // Prevent sleep can change outside MacServ (or before the helper answered at launch).
@@ -161,7 +183,11 @@ final class AppModel {
     var managedFormulae: [String] {
         // "php" is always included: its information lists the other PHP versions Homebrew offers.
         let lego = certificates.certificates.contains { $0.kind == .letsEncrypt } ? ["lego"] : []
+        #if SYSTEM_SERVICES
         let container = containers.containers.isEmpty || !components.isEnabled(.containers) ? [] : ["container"]
+        #else
+        let container: [String] = []
+        #endif
         let php = components.isEnabled(.php) ? ["php"] : []
         return Array(Set(activeServices.flatMap(\.module.formulae) + php + lego + container)).sorted()
     }
@@ -186,8 +212,10 @@ final class AppModel {
         appUpdates.start()
         // New and updated app profiles from the repository (and any an installed app needs).
         Task { await ProfileCatalog.shared.refreshIfDue(installedAppIDs: apps.installed.map(\.appID)) }
+        #if SYSTEM_SERVICES
         if components.isEnabled(.containers) { Task { await containers.keepContainersRunning() } }
         Task { await fileSharing.refresh() }
+        #endif
         await runStartupTasks()
     }
 }

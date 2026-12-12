@@ -16,6 +16,9 @@ enum Edition {
     /// conditions Help's `#if` lines and `requires:` use.
     static var conditions: Set<String> {
         var found = Set<String>()
+        #if SYSTEM_SERVICES
+        found.insert("SYSTEM_SERVICES")
+        #endif
         #if SIGN_IN
         found.insert("SIGN_IN")
         #endif

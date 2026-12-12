@@ -9,6 +9,7 @@ The edition file (JSON):
       "approved_apps": ["docmost"],      // the apps it offers by id; leave out for every app
       "community_profiles": false,       // load app profiles from the profiles repository
       "features": [],                    // which of SIGN_IN, TEST_ADDRESSES, DNS_SERVER, DASHBOARD to keep
+      "system_services": true,           // keep what needs the root helper and Homebrew (databases, containers, file sharing…)
       "keep": ["README.md"]              // files in DESTINATION to leave alone (optional)
     }
 
@@ -43,6 +44,7 @@ def main():
     approved = edition.get("approved_apps")
     community = bool(edition.get("community_profiles", approved is None))
     features = edition.get("features", [])
+    system_services = bool(edition.get("system_services", True))
     unknown = set(features) - set(FEATURES)
     if unknown:
         fail(f"unknown features: {', '.join(sorted(unknown))}")
@@ -53,6 +55,7 @@ def main():
 
     # Conditions for unifdef: kept ones are defined, the rest undefined.
     conditions = {name: name in features for name in FEATURES}
+    conditions["SYSTEM_SERVICES"] = system_services
     conditions["ALL_APPS"] = approved is None
     conditions["COMMUNITY_APPS"] = community
 
@@ -130,7 +133,11 @@ def main():
     with open(path) as f:
         text = f.read()
     kept = [n for n in FEATURES if n in features]
+    if system_services:
+        kept.insert(0, "SYSTEM_SERVICES")
     lines = [line for line in text.split("\n") if not any(line.startswith(f"//   {n} ") for n in FEATURES if n not in kept)]
+    if not system_services:   # its two-line comment
+        lines = [l for l in lines if not l.startswith("//   SYSTEM_SERVICES") and not l.startswith("//                    file sharing")]
     text = re.sub(r"(?m)^MACSERV_FEATURES = .*$", "MACSERV_FEATURES = " + " ".join(kept), "\n".join(lines))
     with open(path, "w") as f:
         f.write(text)
