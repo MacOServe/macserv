@@ -76,6 +76,27 @@ final class CaddyModule: ServiceModule {
         site.documentRoot.hasPrefix(Self.directory.appendingPathComponent("dashboard").path)
     }
 
+    /// Opens the access you gave to a website's folder (once), and returns the folder.
+    @discardableResult
+    func openFolder(of site: WebSite) throws -> URL {
+        if let url = open[site.id] { return url }
+        guard let data = bookmarks[site.id] else { throw MacServError("MacServ Mini lost access to \(site.documentRoot). Remove the site and add it again.") }
+        var stale = false
+        let url = try URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale)
+        guard url.startAccessingSecurityScopedResource() else {
+            throw MacServError("MacServ Mini can't open \(url.path) any more. Remove the site and add it again.")
+        }
+        open[site.id] = url
+        if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) { bookmarks[site.id] = fresh; try save() }
+        return url
+    }
+
+    /// Zips a website's folder into a folder you choose.
+    func backUp(_ site: WebSite, into destination: URL) async throws -> URL {
+        let folder = isInternal(site) ? URL(fileURLWithPath: site.documentRoot) : try openFolder(of: site)
+        return try await SiteBackup.make(of: folder, into: destination)
+    }
+
     func removeSite(_ id: UUID) throws {
         open[id]?.stopAccessingSecurityScopedResource()
         open[id] = nil
@@ -171,16 +192,7 @@ final class CaddyModule: ServiceModule {
     @discardableResult
     func applyConfiguration(in context: ServiceContext) async throws -> Bool {
         guard CaddyfileRenderer.duplicatePort(in: sites) == nil else { throw MacServError("Two websites use the same port. Give each its own.") }
-        for site in sites where site.isEnabled && !site.isProxy && open[site.id] == nil && !isInternal(site) {
-            guard let data = bookmarks[site.id] else { throw MacServError("MacServ Mini lost access to \(site.documentRoot). Remove the site and add it again.") }
-            var stale = false
-            let url = try URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale)
-            guard url.startAccessingSecurityScopedResource() else {
-                throw MacServError("MacServ Mini can't open \(url.path) any more. Remove the site and add it again.")
-            }
-            open[site.id] = url
-            if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) { bookmarks[site.id] = fresh; try save() }
-        }
+        for site in sites where site.isEnabled && !site.isProxy && !isInternal(site) { _ = try openFolder(of: site) }
         let text = CaddyfileRenderer.render(sites: sites, temporaryDirectory: NSTemporaryDirectory(), localName: Self.localName, logins: logins)
         let existing = FileManager.default.contents(atPath: Self.caddyfile)
         guard existing != Data(text.utf8) else { return false }
@@ -241,6 +253,10 @@ struct MiniSitesView: View {
                             TextField("Host name", text: binding(site, \.domainName), prompt: Text("any, or myapp.localhost"))
                                 .frame(maxWidth: 220)
                                 .help("Answer only to this name. Names ending in .localhost work on this Mac with nothing else set up.")
+                            if !site.isProxy {
+                                Button("Back Up…") { backUp(site) }
+                                    .help("Saves a zip of the website's folder where you choose")
+                            }
                             Button("Pages & Redirects…") { editingExtras = module.sites.first { $0.id == site.id } ?? site }
                                 .help("A page for missing files, and addresses that send visitors elsewhere")
                             Toggle("Ask for a password", isOn: Binding(
@@ -336,6 +352,23 @@ struct MiniSitesView: View {
                 try await module.setLogin(siteID: site.id, user: user.stringValue, password: password.stringValue)
                 error = nil
                 if await !controller.applySettings() { error = controller.lastError }
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func backUp(_ site: WebSite) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Save Backup Here"
+        panel.message = "Choose where to save a zip of this website's folder."
+        guard panel.runModal() == .OK, let destination = panel.url else { return }
+        Task {
+            do {
+                let made = try await module.backUp(site, into: destination)
+                error = nil
+                NSWorkspace.shared.activateFileViewerSelecting([made])
             } catch { self.error = error.localizedDescription }
         }
     }
