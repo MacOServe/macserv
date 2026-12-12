@@ -99,18 +99,31 @@ final class CaddyModule: ServiceModule {
 
     static var caddyPath: String { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/caddy").path }
     static var directory: URL { SettingsFile.directory }
+    /// Where Caddy keeps its state, including the certificate authority that signs HTTPS websites.
+    static var environment: [String: String] {
+        ["XDG_DATA_HOME": directory.appendingPathComponent("data").path,
+         "XDG_CONFIG_HOME": directory.appendingPathComponent("config").path]
+    }
+    /// Caddy's own certificate authority: made the first time an HTTPS website runs.
+    static var rootCertificate: URL {
+        directory.appendingPathComponent("data/caddy/pki/authorities/local/root.crt")
+    }
+    /// This Mac's Bonjour name, like "studio.local", for the HTTPS certificate of a shared website.
+    static var localName: String {
+        let name = ProcessInfo.processInfo.hostName
+        return name.hasSuffix(".local") ? name : ""
+    }
     static var caddyfile: String { directory.appendingPathComponent("Caddyfile").path }
 
     func daemons(in context: ServiceContext) throws -> [DaemonSpec] {
         [DaemonSpec(label: Self.label,
                     programArguments: [Self.caddyPath, "run", "--config", Self.caddyfile, "--adapter", "caddyfile"],
                     workingDirectory: Self.directory.path,
-                    environment: ["XDG_DATA_HOME": Self.directory.appendingPathComponent("data").path,
-                                  "XDG_CONFIG_HOME": Self.directory.appendingPathComponent("config").path])]
+                    environment: Self.environment)]
     }
 
     var addresses: [URL] {
-        sites.filter(\.isEnabled).compactMap { URL(string: "http://localhost:\($0.port)/") }
+        sites.filter(\.isEnabled).compactMap { URL(string: "\($0.https ? "https" : "http")://localhost:\($0.port)/") }
     }
 
     func logFiles(in context: ServiceContext) -> [String] { [UserServiceHost.logPath(for: Self.label)] }
@@ -128,11 +141,11 @@ final class CaddyModule: ServiceModule {
             open[site.id] = url
             if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) { bookmarks[site.id] = fresh; try save() }
         }
-        let text = CaddyfileRenderer.render(sites: sites, temporaryDirectory: NSTemporaryDirectory())
+        let text = CaddyfileRenderer.render(sites: sites, temporaryDirectory: NSTemporaryDirectory(), localName: Self.localName)
         let existing = FileManager.default.contents(atPath: Self.caddyfile)
         guard existing != Data(text.utf8) else { return false }
         try await context.host.writeFile(Self.caddyfile, contents: Data(text.utf8), mode: 0o644)
-        let check = try await ProcessRunner.run(Self.caddyPath, ["validate", "--config", Self.caddyfile, "--adapter", "caddyfile"], timeout: .seconds(20))
+        let check = try await ProcessRunner.run(Self.caddyPath, ["validate", "--config", Self.caddyfile, "--adapter", "caddyfile"], environment: Self.environment, timeout: .seconds(20))
         guard check.exitCode == 0 else {
             if let existing { try await context.host.writeFile(Self.caddyfile, contents: existing, mode: 0o644) }
             throw MacServError("Caddy rejected the configuration: \(check.stderr.trimmingCharacters(in: .whitespacesAndNewlines))")
@@ -161,7 +174,7 @@ struct MiniSitesView: View {
                         HStack {
                             Text(URL(fileURLWithPath: site.documentRoot).lastPathComponent).font(.headline)
                             Spacer()
-                            if let url = URL(string: "http://localhost:\(site.port)/"), controller.isRunning, site.isEnabled {
+                            if let url = URL(string: "\(site.https ? "https" : "http")://localhost:\(site.port)/"), controller.isRunning, site.isEnabled {
                                 Link("Open", destination: url)
                             }
                             Button("Remove", role: .destructive) { change { try module.removeSite(site.id) } }
@@ -182,6 +195,8 @@ struct MiniSitesView: View {
                                         change { try module.update(updated) }
                                     }))
                             }
+                            Toggle("Use HTTPS", isOn: binding(site, \.https))
+                                .help("Serves the website with a certificate from this app's own authority. Export it and trust it to remove the browser warning.")
                             Toggle("Share on the local network", isOn: Binding(
                                 get: { (module.sites.first { $0.id == site.id } ?? site).address.isEmpty },
                                 set: { shared in
@@ -194,6 +209,10 @@ struct MiniSitesView: View {
                     .padding(.vertical, 2)
                 }
                 Button("Add Website…") { add() }
+                if module.sites.contains(where: { $0.https && !module.isInternal($0) }) {
+                    Button("Export HTTPS Certificate…") { exportCertificate() }
+                        .help("The certificate to trust (double-click it, then set it to Always Trust in Keychain Access) so browsers accept HTTPS websites.")
+                }
             } header: {
                 Text("Websites")
             } footer: {
@@ -213,6 +232,22 @@ struct MiniSitesView: View {
                     updated[keyPath: keyPath] = value
                     change { try module.update(updated) }
                 })
+    }
+
+    private func exportCertificate() {
+        guard FileManager.default.fileExists(atPath: CaddyModule.rootCertificate.path) else {
+            error = "The certificate is made when a website with HTTPS first runs. Turn Web on, then try again."
+            return
+        }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "MacServ Mini Root Certificate.crt"
+        panel.prompt = "Export"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try? FileManager.default.removeItem(at: url)
+            try FileManager.default.copyItem(at: CaddyModule.rootCertificate, to: url)
+            error = nil
+        } catch { self.error = error.localizedDescription }
     }
 
     private func add() {

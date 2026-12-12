@@ -32,6 +32,26 @@ struct CaddyfileTests {
         #expect(!CaddyfileRenderer.render(sites: [local]).contains("bind"))
     }
 
+    @Test func anHTTPSWebsiteGetsAnInternalCertificate() {
+        var secure = site("/a", port: 8443)
+        secure.https = true
+        secure.address = "127.0.0.1"
+        let text = CaddyfileRenderer.render(sites: [secure], localName: "studio.local")
+        #expect(text.contains("skip_install_trust"))
+        #expect(!text.contains("auto_https off"))
+        #expect(text.contains("https://localhost:8443, https://127.0.0.1:8443 {\n\tbind 127.0.0.1\n\ttls internal"))
+        #expect(!text.contains("studio.local"))   // only for a website shared on the network
+        secure.address = ""
+        #expect(CaddyfileRenderer.render(sites: [secure], localName: "studio.local").contains("https://studio.local:8443"))
+        #expect(!CaddyfileRenderer.render(sites: [secure], localName: "x\n}").contains("x\n}"))
+    }
+
+    @Test func withoutHTTPSAutomaticHTTPSStaysOff() {
+        let text = CaddyfileRenderer.render(sites: [site("/a", port: 8080)])
+        #expect(text.contains("auto_https off"))
+        #expect(!text.contains("tls internal"))
+    }
+
     @Test func aPHPWebsiteUsesPHPServer() {
         var php = site("/a", port: 8080)
         php.phpVersion = "built-in"

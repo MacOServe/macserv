@@ -4,8 +4,14 @@ import Foundation
 /// Writes Caddy's configuration for the websites. Pure, so it's tested.
 enum CaddyfileRenderer {
     /// `temporaryDirectory` is where PHP may write its working files: the sandbox doesn't let it use /tmp.
-    static func render(sites: [WebSite], temporaryDirectory: String = "/tmp") -> String {
-        var text = "{\n\tadmin off\n\tauto_https off\n"
+    /// `localName` is this Mac's Bonjour name (like "studio.local"), which a shared HTTPS website's certificate also covers.
+    static func render(sites: [WebSite], temporaryDirectory: String = "/tmp", localName: String = "") -> String {
+        // A website with HTTPS gets a certificate from Caddy's own authority (tls internal). Automatic HTTPS
+        // stays on for that, minus its redirects (they'd want port 80) and minus installing the authority
+        // in the keychain (the sandbox can't; the person trusts the exported certificate instead).
+        let anyHTTPS = sites.contains { $0.isEnabled && $0.https }
+        var text = "{\n\tadmin off\n"
+        text += anyHTTPS ? "\tauto_https disable_redirects\n\tskip_install_trust\n" : "\tauto_https off\n"
         if sites.contains(where: { $0.isEnabled && !$0.phpVersion.isEmpty }) {
             let tmp = quoted(temporaryDirectory)
             text += "\tfrankenphp {\n"
@@ -19,9 +25,23 @@ enum CaddyfileRenderer {
             let root = quoted(site.documentRoot)
             // An address makes the website answer only there (127.0.0.1: this Mac only); empty is every address.
             let bind = Self.isAddress(site.address) ? "\tbind \(site.address)\n" : ""
-            text += "\nhttp://\(site.domainName):\(site.port) {\n\(bind)\troot * \(root)\n\t\(Self.serve(site))\n}\n"
+            let tls = site.https ? "\ttls internal\n" : ""
+            text += "\n\(Self.addresses(site, localName: localName)) {\n\(bind)\(tls)\troot * \(root)\n\t\(Self.serve(site))\n}\n"
         }
         return text
+    }
+
+    /// The address line. Plain HTTP answers on any name; HTTPS needs names for its certificate, so it
+    /// lists localhost, 127.0.0.1 and (when shared on the network) this Mac's Bonjour name.
+    static func addresses(_ site: WebSite, localName: String) -> String {
+        guard site.https else { return "http://\(site.domainName):\(site.port)" }
+        var names = ["localhost", "127.0.0.1"]
+        if site.address.isEmpty, isHostName(localName) { names.append(localName) }
+        return names.map { "https://\($0):\(site.port)" }.joined(separator: ", ")
+    }
+
+    static func isHostName(_ value: String) -> Bool {
+        !value.isEmpty && value.allSatisfy { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }
     }
 
     /// A double-quoted Caddyfile word. Newlines would end the line, so they're not allowed through.
