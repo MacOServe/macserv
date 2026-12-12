@@ -9,6 +9,7 @@ The edition file (JSON):
       "approved_apps": ["docmost"],      // the apps it offers by id; leave out for every app
       "community_profiles": false,       // load app profiles from the profiles repository
       "features": [],                    // which of SIGN_IN, TEST_ADDRESSES, DNS_SERVER, DASHBOARD to keep
+      "project_replace": [["old", "new"]],  // text to replace in project.yml (once each), after the fences are applied
       "system_services": true,           // keep what needs the root helper and Homebrew (databases, containers, file sharing…)
       "keep": ["README.md"]              // files in DESTINATION to leave alone (optional)
     }
@@ -45,6 +46,7 @@ def main():
     community = bool(edition.get("community_profiles", approved is None))
     features = edition.get("features", [])
     system_services = bool(edition.get("system_services", True))
+    project_replace = edition.get("project_replace", [])
     unknown = set(features) - set(FEATURES)
     if unknown:
         fail(f"unknown features: {', '.join(sorted(unknown))}")
@@ -99,6 +101,13 @@ def main():
             data = result.stdout
             if not data.strip():
                 continue   # the whole file was a removed feature
+            if relative == "project.yml":
+                text = data.decode()
+                for old, new in project_replace:
+                    if text.count(old) < 1:
+                        fail(f"project_replace: {old!r} isn't in project.yml")
+                    text = text.replace(old, new, 1)
+                data = text.encode()
         if relative.startswith("Help/images/") and not full:
             continue
         if relative.startswith("Help/") and relative.endswith(".md") and not full:

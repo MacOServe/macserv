@@ -36,12 +36,14 @@ targets:
     sources:
       - path: App
       - path: Shared
+#if SYSTEM_SERVICES
       # SMAppService looks for the helper's launchd plist here.
       - path: Helper/LaunchDaemons/com.macserv.helper.plist
         buildPhase:
           copyFiles:
             destination: wrapper
             subpath: Contents/Library/LaunchDaemons
+#endif
       # The app profiles MacServ comes with.
       - path: Profiles
         type: folder
@@ -52,12 +54,14 @@ targets:
         buildPhase: resources
     dependencies:
       - package: Yams
+#if SYSTEM_SERVICES
       # The helper binary lives in Contents/MacOS next to the app.
       - target: MacServHelper
         embed: true
         codeSign: true
         copy:
           destination: executables
+#endif
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.macserv.MacServ
@@ -72,6 +76,7 @@ targets:
         CURRENT_PROJECT_VERSION: 8
         ENABLE_HARDENED_RUNTIME: YES
 
+#if SYSTEM_SERVICES
   MacServHelper:
     type: tool
     platform: macOS
@@ -89,6 +94,8 @@ targets:
         CREATE_INFOPLIST_SECTION_IN_BINARY: YES
         SKIP_INSTALL: YES
         ENABLE_HARDENED_RUNTIME: YES
+
+#endif
 
   MacServTests:
     type: bundle.unit-test
