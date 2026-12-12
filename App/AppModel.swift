@@ -270,6 +270,7 @@ final class AppModel {
         self.context = context
         var services = [ServiceController(module: CaddyModule(), context: context)]
         if ValkeyMiniModule.isBundled { services.append(ServiceController(module: ValkeyMiniModule(), context: context)) }
+        if PostgresMiniModule.isBundled { services.append(ServiceController(module: PostgresMiniModule(), context: context)) }
         self.services = services
         keepAwake = KeepAwake(helper: host, activity: activity)
         monitor = Monitor(services: services, managedFormulae: { [] })
