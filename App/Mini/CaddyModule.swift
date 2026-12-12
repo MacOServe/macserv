@@ -210,6 +210,19 @@ final class CaddyModule: ServiceModule {
     }
 }
 
+/// Fills the address field from the framework menu.
+@MainActor
+final class PresetChooser: NSObject {
+    let field: NSTextField
+    init(field: NSTextField) { self.field = field }
+
+    @objc func choose(_ sender: NSPopUpButton) {
+        let index = sender.indexOfSelectedItem - 1
+        guard ProxyPresets.all.indices.contains(index) else { return }
+        field.stringValue = "\(ProxyPresets.all[index].port)"
+    }
+}
+
 struct MiniSitesView: View {
     let module: CaddyModule
     let controller: ServiceController
@@ -377,12 +390,24 @@ struct MiniSitesView: View {
         let alert = NSAlert()
         alert.messageText = "Forward to a Program"
         alert.informativeText = "Requests to this website are passed to a program already running. Enter its port (3000) or address (http://localhost:3000)."
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
         field.placeholderString = "3000"
-        alert.accessoryView = field
+        // Common development servers, marked when one is already running on its port.
+        let menu = NSPopUpButton(frame: NSRect(x: 0, y: 32, width: 320, height: 26), pullsDown: false)
+        menu.addItem(withTitle: "Choose a framework…")
+        for preset in ProxyPresets.all { menu.addItem(withTitle: ProxyPresets.title(preset, running: ProxyPresets.isListening(preset.port))) }
+        let chooser = PresetChooser(field: field)
+        menu.target = chooser
+        menu.action = #selector(PresetChooser.choose(_:))
+        let stack = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 60))
+        stack.addSubview(menu); stack.addSubview(field)
+        alert.accessoryView = stack
+        withExtendedLifetime(chooser) {}
         alert.addButton(withTitle: "Add")
         alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let answer = alert.runModal()
+        withExtendedLifetime(chooser) {}
+        guard answer == .alertFirstButtonReturn else { return }
         change { try module.addProxy(target: field.stringValue) }
     }
 

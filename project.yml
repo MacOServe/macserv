@@ -130,6 +130,7 @@ targets:
       - path: App/Mini/ValkeyClient.swift
       - path: App/Mini/SiteBackup.swift
       - path: App/Mini/DatabaseProbe.swift
+      - path: App/Mini/ProxyPresets.swift
 #endif
       - path: App/Views/HelpContent.swift
       - path: Profiles
