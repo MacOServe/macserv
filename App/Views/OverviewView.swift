@@ -11,7 +11,7 @@ struct OverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("MacServ Overview").font(.largeTitle.bold())
+                    Text("\(Edition.productName) Overview").font(.largeTitle.bold())
                     Text(([NetworkInfo.computerName, NetworkInfo.hostName] + addresses.map { "\($0.address) (\($0.interface))" })
                             .joined(separator: "  ·  "))
                         .foregroundStyle(.secondary)

@@ -193,6 +193,7 @@ struct RootView: View {
             SetupAssistantView()
         }
         #endif
+        #if SYSTEM_SERVICES
         .alert("Move MacServ to your Applications folder?", isPresented: $offerMove) {
             Button("Move to Applications") {
                 do { try ApplicationsFolder.moveAndRelaunch() } catch { moveError = error.localizedDescription }
@@ -207,6 +208,7 @@ struct RootView: View {
             Text("\(moveError ?? "") Drag MacServ to Applications in the Finder instead.")
         }
         .onAppear { offerMove = ApplicationsFolder.shouldOfferMove }
+        #endif
         #if SYSTEM_SERVICES
         .task {
             // Notice when the user approves the helper in System Settings.

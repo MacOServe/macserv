@@ -6,7 +6,7 @@ struct MacServApp: App {
     @AppStorage("showMenuBarExtra") private var showMenuBarExtra = true
 
     var body: some Scene {
-        WindowGroup("MacServ", id: "main") {
+        WindowGroup(Edition.productName, id: "main") {
             RootView()
                 .environment(model)
                 .frame(minWidth: 900, minHeight: 560)
@@ -18,7 +18,7 @@ struct MacServApp: App {
                 .environment(model)
         }
 
-        Window("MacServ Help", id: "help") {
+        Window("\(Edition.productName) Help", id: "help") {
             HelpView()
         }
         .commands {
@@ -62,20 +62,20 @@ private struct MenuBarContent: View {
         }
         if let version = model.appUpdates.available?.version {
             Divider()
-            Button("MacServ \(version.description) Is Available…") { model.appUpdates.openReleasePage() }
+            Button("\(Edition.productName) \(version.description) Is Available…") { model.appUpdates.openReleasePage() }
         }
         Divider()
-        Button("Open MacServ") {
+        Button("Open \(Edition.productName)") {
             openWindow(id: "main")
             NSApp.activate()
         }
         SettingsLink { Text("Settings…") }
-        Button("MacServ Help") {
+        Button("\(Edition.productName) Help") {
             openWindow(id: "help")
             NSApp.activate()
         }
         Divider()
-        Button("Quit MacServ") { NSApp.terminate(nil) }
+        Button("Quit \(Edition.productName)") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 }
@@ -85,7 +85,7 @@ private struct HelpMenuButton: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("MacServ Help") { openWindow(id: "help") }
+        Button("\(Edition.productName) Help") { openWindow(id: "help") }
             .keyboardShortcut("?", modifiers: .command)
     }
 }

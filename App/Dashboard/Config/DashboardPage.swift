@@ -144,7 +144,7 @@ function render(content, status) {
     notices.append(el("p", { class: "notice" }, "The server's status isn't available yet. It's checked every minute."));
   } else if (now - status.time > STALE_SECONDS) {
     notices.append(el("p", { class: "notice" },
-      "The status was last checked at " + new Date(status.time * 1000).toLocaleTimeString() + ". Its job may have stopped: open MacServ to check."));
+      "The status was last checked at " + new Date(status.time * 1000).toLocaleTimeString() + ". Its job may have stopped: open \#(Edition.productName) to check."));
   }
 
   // Tiles, by group.
@@ -169,7 +169,7 @@ function render(content, status) {
     groups.append(el("h2", {}, group), grid);
   }
   if (tiles.length === 0) {
-    groups.append(el("p", { class: "muted" }, "No apps or websites yet. Install apps in MacServ's Apps."));
+    groups.append(el("p", { class: "muted" }, "\#(Edition.usesSystemServices ? "No apps or websites yet. Install apps in MacServ's Apps." : "No websites yet. Add one in Web.")"));
   }
 
   // Server status.
@@ -221,7 +221,7 @@ function render(content, status) {
 
   const updated = content && content.updated ? new Date(content.updated) : null;
   document.getElementById("subtitle").textContent = status ? "Checked " + new Date(status.time * 1000).toLocaleTimeString() : "";
-  document.getElementById("footer").textContent = "Made by MacServ. This page only shows the server; manage it in MacServ." +
+  document.getElementById("footer").textContent = "Made by \#(Edition.productName). This page only shows the server; manage it in \#(Edition.productName)." +
     (updated ? " Apps, alerts and updates as of " + updated.toLocaleString() + "." : "");
 }
 

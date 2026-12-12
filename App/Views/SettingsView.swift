@@ -48,7 +48,7 @@ private struct GeneralSettingsView: View {
         @Bindable var monitor = model.monitor
         Form {
             Section {
-                Toggle("Open MacServ when I log in", isOn: $openAtLogin)
+                Toggle("Open \(Edition.productName) when I log in", isOn: $openAtLogin)
                     .onChange(of: openAtLogin) { _, on in
                         do {
                             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -59,9 +59,9 @@ private struct GeneralSettingsView: View {
                         }
                     }
                 if let loginError { Text(loginError).foregroundStyle(.red).font(.callout) }
-                Toggle("Show MacServ in the menu bar", isOn: $showMenuBarExtra)
+                Toggle("Show \(Edition.productName) in the menu bar", isOn: $showMenuBarExtra)
             } footer: {
-                Text("Services keep running whether or not MacServ is open. Graphs, alerts and update checks only happen while it's open, in a window or the menu bar.")
+                Text(Edition.usesSystemServices ? "Services keep running whether or not MacServ is open. Graphs, alerts and update checks only happen while it's open, in a window or the menu bar." : "Websites only run while \(Edition.productName) is open, in a window or the menu bar. They start again when it opens.")
                     .foregroundStyle(.secondary)
             }
             Section {
@@ -75,7 +75,7 @@ private struct GeneralSettingsView: View {
             if AppUpdates.isOffered {
                 @Bindable var updates = model.appUpdates
                 Section {
-                    Toggle("Check for new versions of MacServ daily", isOn: $updates.checksDaily)
+                    Toggle("Check for new versions of \(Edition.productName) daily", isOn: $updates.checksDaily)
                     LabeledContent("This version", value: updates.current?.description ?? "Unknown")
                     HStack {
                         if updates.isChecking {

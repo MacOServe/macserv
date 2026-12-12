@@ -10,6 +10,7 @@ The edition file (JSON):
       "community_profiles": false,       // load app profiles from the profiles repository
       "features": [],                    // which of SIGN_IN, TEST_ADDRESSES, DNS_SERVER, DASHBOARD to keep
       "project_replace": [["old", "new"]],  // text to replace in project.yml (once each), after the fences are applied
+      "product_name": "MacServ",         // what the app is called on screen
       "system_services": true,           // keep what needs the root helper and Homebrew (databases, containers, file sharing…)
       "keep": ["README.md"]              // files in DESTINATION to leave alone (optional)
     }
@@ -48,6 +49,7 @@ def main():
     features = edition.get("features", [])
     system_services = bool(edition.get("system_services", True))
     project_replace = edition.get("project_replace", [])
+    product_name = edition.get("product_name")
     unknown = set(features) - set(FEATURES)
     if unknown:
         fail(f"unknown features: {', '.join(sorted(unknown))}")
@@ -140,6 +142,10 @@ def main():
     text, n2 = re.subn(r"static let communityProfiles = .*", f"static let communityProfiles = {'true' if community else 'false'}", text)
     if n1 != 1 or n2 != 1:
         fail("couldn't find the settings in Shared/Edition.swift")
+    if product_name is not None:
+        text, n3 = re.subn(r'static let productName = ".*"', "static let productName = " + json.dumps(product_name), text)
+        if n3 != 1:
+            fail("couldn't find productName in Shared/Edition.swift")
     with open(path, "w") as f:
         f.write(text)
     path = os.path.join(destination, "Config/Edition.xcconfig")
