@@ -7,6 +7,10 @@ struct ServiceContext {
     let helper: HelperClient
     let activity: ActivityLog
     let certificates: CertificateStore
+
+    /// What `ServiceController` runs jobs and finds software through (the helper and Homebrew here).
+    var host: any ServiceHost { helper }
+    var packages: any PackageSource { homebrew }
 }
 
 /// Something that stops a service from running properly (another program on its port, a

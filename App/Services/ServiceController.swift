@@ -40,15 +40,15 @@ final class ServiceController: Identifiable {
     }
 
     var isPackageInstalled: Bool {
-        module.formulae.allSatisfy { context.homebrew.formulae[$0]?.isInstalled == true }
+        module.formulae.allSatisfy { context.packages.formulae[$0]?.isInstalled == true }
     }
 
     var isRunning: Bool { state == .running || state == .partiallyRunning }
 
     var state: State {
         if isWorking { return .working }
-        if !context.homebrew.isAvailable || !isPackageInstalled { return .notInstalled }
-        if !context.helper.isReady { return .helperUnavailable }
+        if !context.packages.isAvailable || !isPackageInstalled { return .notInstalled }
+        if !context.host.isReady { return .helperUnavailable }
         let statuses = Array(daemonStatuses.values)
         if statuses.isEmpty { return .unknown }
         if statuses.allSatisfy({ $0.state == .running }) { return .running }
@@ -59,10 +59,10 @@ final class ServiceController: Identifiable {
 
     /// `includeConflicts: false` skips the slower clash checks (used by the frequent monitor).
     func refreshStatus(includeConflicts: Bool = true) async {
-        if context.helper.isReady, let specs = try? module.daemons(in: context) {
+        if context.host.isReady, let specs = try? module.daemons(in: context) {
             var statuses: [String: DaemonStatus] = [:]
             for spec in specs {
-                if let status = try? await context.helper.daemonStatus(spec.label) {
+                if let status = try? await context.host.daemonStatus(spec.label) {
                     statuses[spec.label] = status
                 }
             }
@@ -81,7 +81,7 @@ final class ServiceController: Identifiable {
 
     func install() async {
         await perform("Install") {
-            try await context.homebrew.install(module.formulae)
+            try await context.packages.install(module.formulae)
         }
     }
 
@@ -93,8 +93,8 @@ final class ServiceController: Identifiable {
             }
             try await module.applyConfiguration(in: context)
             for spec in try module.daemons(in: context) {
-                try await context.helper.installDaemon(spec)
-                try await context.helper.startDaemon(spec.label)
+                try await context.host.installDaemon(spec)
+                try await context.host.startDaemon(spec.label)
             }
         }
     }
@@ -102,7 +102,7 @@ final class ServiceController: Identifiable {
     func stop() async {
         await perform("Stop") {
             for spec in try module.daemons(in: context) {
-                try await context.helper.stopDaemon(spec.label)
+                try await context.host.stopDaemon(spec.label)
             }
         }
     }
@@ -111,8 +111,8 @@ final class ServiceController: Identifiable {
         await perform("Restart") {
             try await module.applyConfiguration(in: context)
             for spec in try module.daemons(in: context) {
-                try await context.helper.installDaemon(spec)
-                try await context.helper.restartDaemon(spec.label)
+                try await context.host.installDaemon(spec)
+                try await context.host.restartDaemon(spec.label)
             }
         }
     }
@@ -122,7 +122,7 @@ final class ServiceController: Identifiable {
     /// used at the next start. Returns false, with `lastError` set, if anything failed.
     @discardableResult
     func applySettings() async -> Bool {
-        guard context.helper.isReady, isPackageInstalled else {
+        guard context.host.isReady, isPackageInstalled else {
             // Nothing to write yet; the settings are checked when the service is first started.
             return true
         }
@@ -134,8 +134,8 @@ final class ServiceController: Identifiable {
                 try await module.reload(in: context)
             } else {
                 for spec in try module.daemons(in: context) {
-                    try await context.helper.installDaemon(spec)
-                    try await context.helper.restartDaemon(spec.label)
+                    try await context.host.installDaemon(spec)
+                    try await context.host.restartDaemon(spec.label)
                 }
             }
         }
@@ -145,7 +145,7 @@ final class ServiceController: Identifiable {
     /// differently (for example after an update with a fix), and reloads the service if so.
     /// Does nothing, and logs nothing, when the files are already current.
     func syncConfiguration() async {
-        guard context.helper.isReady, isPackageInstalled else { return }
+        guard context.host.isReady, isPackageInstalled else { return }
         guard !isWorking else {
             // Busy (starting, applying, upgrading): sync once it's done rather than dropping it.
             syncRequested = true
@@ -162,8 +162,8 @@ final class ServiceController: Identifiable {
                 try await module.reload(in: context)
             } else {
                 for spec in try module.daemons(in: context) {
-                    try await context.helper.installDaemon(spec)
-                    try await context.helper.restartDaemon(spec.label)
+                    try await context.host.installDaemon(spec)
+                    try await context.host.restartDaemon(spec.label)
                 }
             }
             context.activity.add(module.displayName, "Updated the configuration to match this version of MacServ.")
@@ -177,14 +177,14 @@ final class ServiceController: Identifiable {
 
     /// The service's formulae that Homebrew can upgrade (pinned ones are held back on purpose).
     var outdatedFormulae: [String] {
-        module.formulae.filter { context.homebrew.formulae[$0]?.isOutdated == true && context.homebrew.formulae[$0]?.isPinned != true }
+        module.formulae.filter { context.packages.formulae[$0]?.isOutdated == true && context.packages.formulae[$0]?.isPinned != true }
     }
 
     /// Formulae with an earlier version still installed, which `rollBack` can return to.
     var rollbackVersions: [String: String] {
         var versions: [String: String] = [:]
         for name in module.formulae {
-            if let previous = context.homebrew.rollbackVersion(name) { versions[name] = previous }
+            if let previous = context.packages.rollbackVersion(name) { versions[name] = previous }
         }
         return versions
     }
@@ -195,7 +195,7 @@ final class ServiceController: Identifiable {
     func safeUpgrade() async {
         let names = outdatedFormulae
         guard !names.isEmpty else { return }
-        let homebrew = context.homebrew
+        let homebrew = context.packages
         let before = Dictionary(uniqueKeysWithValues: names.map { ($0, homebrew.activeVersion($0) ?? "?") })
         // Before `perform`, which marks it as working (and so not "running").
         let wasRunning = isRunning
@@ -231,7 +231,7 @@ final class ServiceController: Identifiable {
         guard !names.isEmpty else { return }
         let wasRunning = isRunning
         await perform("Roll back") {
-            for name in names { try await context.homebrew.rollBack(name) }
+            for name in names { try await context.packages.rollBack(name) }
             if ConfigTransaction.configuresAfterUpgrade(isSetUp: module.isSetUp, wasRunning: wasRunning) {
                 try await module.applyConfiguration(in: context)
             }
@@ -244,8 +244,8 @@ final class ServiceController: Identifiable {
 
     private func restartJobs() async throws {
         for spec in try module.daemons(in: context) {
-            try await context.helper.installDaemon(spec)
-            try await context.helper.restartDaemon(spec.label)
+            try await context.host.installDaemon(spec)
+            try await context.host.restartDaemon(spec.label)
         }
     }
 
@@ -255,7 +255,7 @@ final class ServiceController: Identifiable {
         let deadline = Date().addingTimeInterval(15)
         while true {
             var allRunning = true
-            for label in labels where (try? await context.helper.daemonStatus(label))?.state != .running {
+            for label in labels where (try? await context.host.daemonStatus(label))?.state != .running {
                 allRunning = false
             }
             if allRunning { break }
