@@ -17,7 +17,8 @@ struct SiteLogin: Codable, Equatable, Sendable {
 enum CaddyfileRenderer {
     /// `temporaryDirectory` is where PHP may write its working files: the sandbox doesn't let it use /tmp.
     /// `localName` is this Mac's Bonjour name (like "studio.local"), which a shared HTTPS website's certificate also covers.
-    static func render(sites: [WebSite], temporaryDirectory: String = "/tmp", localName: String = "", logins: [UUID: SiteLogin] = [:]) -> String {
+    static func render(sites: [WebSite], temporaryDirectory: String = "/tmp", localName: String = "", logins: [UUID: SiteLogin] = [:],
+                        options: [UUID: SiteOptions] = [:], accessLogPath: (WebSite) -> String = { _ in "" }) -> String {
         // A website with HTTPS gets a certificate from Caddy's own authority (tls internal). Automatic HTTPS
         // stays on for that, minus its redirects (they'd want port 80) and minus installing the authority
         // in the keychain (the sandbox can't; the person trusts the exported certificate instead).
@@ -49,6 +50,7 @@ enum CaddyfileRenderer {
                 let page = site.notFoundPage.hasPrefix("/") ? site.notFoundPage : "/" + site.notFoundPage
                 extras += "\thandle_errors {\n\t\t@missing expression {err.status_code} == 404\n\t\trewrite @missing \(quoted(page))\n\t\tfile_server\n\t}\n"
             }
+            extras += Self.optionLines(options[site.id] ?? SiteOptions(), logPath: accessLogPath(site))
             body = extras + body
             if let login = logins[site.id] {
                 // A website that should have a password never goes out without one: a damaged entry serves nothing.
@@ -107,6 +109,27 @@ enum CaddyfileRenderer {
               parts.user == nil, parts.query == nil, parts.fragment == nil, parts.path.isEmpty || parts.path == "/" else { return nil }
         if let port = parts.port, !(1...65535).contains(port) { return nil }
         return "\(scheme)://\(host)" + (parts.port.map { ":\($0)" } ?? "")
+    }
+
+    /// The lines for compression, CORS, caching and the access log.
+    static func optionLines(_ options: SiteOptions, logPath: String) -> String {
+        var text = ""
+        if options.compress { text += "\tencode zstd gzip\n" }
+        if options.cors {
+            text += "\t@preflight method OPTIONS\n\trespond @preflight 204\n"
+            text += "\theader Access-Control-Allow-Origin \"*\"\n"
+            text += "\theader Access-Control-Allow-Methods \"GET, POST, PUT, PATCH, DELETE, OPTIONS\"\n"
+            text += "\theader Access-Control-Allow-Headers \"*\"\n"
+        }
+        switch options.cache {
+        case .normal: break
+        case .never: text += "\theader Cache-Control \"no-store\"\n"
+        case .day: text += "\theader Cache-Control \"public, max-age=86400\"\n"
+        }
+        if options.accessLog, !logPath.isEmpty {
+            text += "\tlog {\n\t\toutput file \(quoted(logPath)) {\n\t\t\troll_size 5MiB\n\t\t\troll_keep 3\n\t\t}\n\t\tformat console\n\t}\n"
+        }
+        return text
     }
 
     /// A path on the website to send elsewhere: starts with a slash, plain characters only (a trailing * matches everything below).

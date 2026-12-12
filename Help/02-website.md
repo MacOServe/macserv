@@ -30,13 +30,14 @@ Web serves websites from folders on this Mac.
 - **Use HTTPS** serves it with a certificate from MacServ Mini's own authority. Browsers warn about it until you trust it: click **Export HTTPS Certificate…**, double-click the saved file, and in Keychain Access set it to **Always Trust**. Other devices need the same file installed to trust it.
 - **Ask for a password** makes visitors sign in with a user name and password you choose. Only a scrambled form of the password is kept. Turn on HTTPS too when the site is shared, or the password crosses your network unprotected.
 - **Back Up…** saves a zip of the website's folder wherever you choose, named for the folder and the time. Restore by unzipping it back in place.
-- **Pages & Redirects…** sets a page to show for missing files (a file in the folder, like 404.html), and addresses that send visitors elsewhere (/old-page to /new-page, or to another site).
+- **Site Options…** sets a page to show for missing files (a file in the folder, like 404.html), addresses that send visitors elsewhere (/old-page to /new-page, or to another site), compression, CORS (for development APIs), browser caching (switch it off while developing) and an **access log** that appears in the Logs tab.
 - **Host name** makes a website answer only to that name. Names ending in .localhost, such as myapp.localhost, work on this Mac with nothing else to set up.
-- **Forward to a Program…** (beside Add Website) makes a website that passes requests to another program already running, such as a development server on port 3000.
+- **Forward to a Program…** (beside Add Website) makes a website that passes requests to another program already running, such as a development server. Pick a framework (Vite, Rails, Django…) to fill in its usual port; ones already running are marked.
 
 ## Tips
 
 - Once a site is shared, other devices on your network reach it at this Mac's address and its port, such as http://your-mac.local:8080/. The **Sharing** page lists those links, and opens the System Settings pages for macOS's own sharing (File Sharing, Remote Login and so on).
+- **Databases** in the sidebar shows PostgreSQL, MariaDB, MySQL and Valkey servers already running on this Mac, with their addresses. A website that runs PHP can use them, and can also use SQLite, which needs nothing running: keep the database file in the website's own folder.
 - Valkey, if your copy of MacServ Mini includes it, is a fast in-memory store for apps (caching, sessions, queues). Start it from its own page; apps connect with the password shown there.
 - MacServ Mini can only read the folders you choose. If a folder is moved or deleted, remove the website and add it again.
 #endif

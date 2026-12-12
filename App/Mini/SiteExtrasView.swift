@@ -5,11 +5,13 @@ import SwiftUI
 struct SiteExtrasView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var site: WebSite
+    @State private var options: SiteOptions
     @State private var problem: String?
-    let onSave: (WebSite) -> Void
+    let onSave: (WebSite, SiteOptions) -> Void
 
-    init(site: WebSite, onSave: @escaping (WebSite) -> Void) {
+    init(site: WebSite, options: SiteOptions, onSave: @escaping (WebSite, SiteOptions) -> Void) {
         _site = State(initialValue: site)
+        _options = State(initialValue: options)
         self.onSave = onSave
     }
 
@@ -48,6 +50,19 @@ struct SiteExtrasView: View {
                     Text("Visitors asking for the first address are sent to the second. “From” can end in * to match everything below it (/blog/*). Permanent tells browsers and search engines to remember it.")
                         .foregroundStyle(.secondary)
                 }
+                Section {
+                    Toggle("Compress responses", isOn: $options.compress)
+                    Toggle("Allow web pages from other addresses (CORS)", isOn: $options.cors)
+                    Picker("Browser caching", selection: $options.cache) {
+                        ForEach(SiteOptions.Cache.allCases) { Text($0.title).tag($0) }
+                    }
+                    Toggle("Keep an access log", isOn: $options.accessLog)
+                } header: {
+                    Text("Headers & Speed")
+                } footer: {
+                    Text("CORS lets pages on other addresses read this website, which a development API usually needs. The access log appears under this service's Logs once saved. A website that asks for a password also asks before answering CORS checks.")
+                        .foregroundStyle(.secondary)
+                }
             }
             .formStyle(.grouped)
             Divider()
@@ -79,7 +94,7 @@ struct SiteExtrasView: View {
             }
         }
         problem = nil
-        onSave(site)
+        onSave(site, options)
         dismiss()
     }
 }

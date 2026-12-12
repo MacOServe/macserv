@@ -18,6 +18,9 @@ final class CaddyModule: ServiceModule {
     private var bookmarks: [UUID: Data]
     /// Websites that ask for a password: the user name and the hash of the password.
     private(set) var logins: [UUID: SiteLogin]
+    /// Compression, CORS, caching and the access log, per website.
+    private(set) var options: [UUID: SiteOptions]
+    private static let optionsName = "site-options"
     private static let loginsName = "site-logins"
     /// Folders whose access is open, so Caddy (a child of this app) can read them.
     private var open: [UUID: URL] = [:]
@@ -26,6 +29,7 @@ final class CaddyModule: ServiceModule {
         sites = SettingsFile.load([WebSite].self, name: Self.settingsName) ?? []
         bookmarks = SettingsFile.load([UUID: Data].self, name: Self.bookmarksName) ?? [:]
         logins = SettingsFile.load([UUID: SiteLogin].self, name: Self.loginsName) ?? [:]
+        options = SettingsFile.load([UUID: SiteOptions].self, name: Self.optionsName) ?? [:]
     }
 
     // MARK: Sites
@@ -103,8 +107,17 @@ final class CaddyModule: ServiceModule {
         sites.removeAll { $0.id == id }
         bookmarks[id] = nil
         logins[id] = nil
+        options[id] = nil
         try save()
     }
+
+    func setOptions(_ new: SiteOptions, for id: UUID) throws {
+        options[id] = new == SiteOptions() ? nil : new
+        try save()
+    }
+
+    /// Where a website's access log is written (inside the app's own Logs folder, so it shows in the Logs tab).
+    static func accessLogPath(for site: WebSite) -> String { UserServiceHost.logPath(for: "access-\(site.port)") }
 
     func update(_ site: WebSite) throws {
         guard let index = sites.firstIndex(where: { $0.id == site.id }) else { return }
@@ -143,6 +156,7 @@ final class CaddyModule: ServiceModule {
         try SettingsFile.save(sites, name: Self.settingsName)
         try SettingsFile.save(bookmarks, name: Self.bookmarksName)
         try SettingsFile.save(logins, name: Self.loginsName)
+        try SettingsFile.save(options, name: Self.optionsName)
     }
 
     /// True if the web server inside the app has PHP (FrankenPHP rather than plain Caddy).
@@ -187,13 +201,17 @@ final class CaddyModule: ServiceModule {
         sites.filter(\.isEnabled).compactMap { URL(string: "\($0.https ? "https" : "http")://localhost:\($0.port)/") }
     }
 
-    func logFiles(in context: ServiceContext) -> [String] { [UserServiceHost.logPath(for: Self.label)] }
+    func logFiles(in context: ServiceContext) -> [String] {
+        [UserServiceHost.logPath(for: Self.label)]
+            + sites.filter { $0.isEnabled && (options[$0.id]?.accessLog ?? false) }.map(Self.accessLogPath)
+    }
 
     @discardableResult
     func applyConfiguration(in context: ServiceContext) async throws -> Bool {
         guard CaddyfileRenderer.duplicatePort(in: sites) == nil else { throw MacServError("Two websites use the same port. Give each its own.") }
         for site in sites where site.isEnabled && !site.isProxy && !isInternal(site) { _ = try openFolder(of: site) }
-        let text = CaddyfileRenderer.render(sites: sites, temporaryDirectory: NSTemporaryDirectory(), localName: Self.localName, logins: logins)
+        let text = CaddyfileRenderer.render(sites: sites, temporaryDirectory: NSTemporaryDirectory(), localName: Self.localName, logins: logins,
+                                             options: options, accessLogPath: Self.accessLogPath)
         let existing = FileManager.default.contents(atPath: Self.caddyfile)
         guard existing != Data(text.utf8) else { return false }
         try await context.host.writeFile(Self.caddyfile, contents: Data(text.utf8), mode: 0o644)
@@ -270,8 +288,8 @@ struct MiniSitesView: View {
                                 Button("Back Up…") { backUp(site) }
                                     .help("Saves a zip of the website's folder where you choose")
                             }
-                            Button("Pages & Redirects…") { editingExtras = module.sites.first { $0.id == site.id } ?? site }
-                                .help("A page for missing files, and addresses that send visitors elsewhere")
+                            Button("Site Options…") { editingExtras = module.sites.first { $0.id == site.id } ?? site }
+                                .help("A page for missing files, redirects, compression, CORS, caching and an access log")
                             Toggle("Ask for a password", isOn: Binding(
                                 get: { module.logins[site.id] != nil },
                                 set: { on in
@@ -314,8 +332,11 @@ struct MiniSitesView: View {
         }
         .formStyle(.grouped)
         .sheet(item: $editingExtras) { site in
-            SiteExtrasView(site: site) { updated in
-                change { try module.update(updated) }
+            SiteExtrasView(site: site, options: module.options[site.id] ?? SiteOptions()) { updated, options in
+                change {
+                    try module.update(updated)
+                    try module.setOptions(options, for: updated.id)
+                }
             }
         }
     }
