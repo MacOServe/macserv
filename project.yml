@@ -107,6 +107,9 @@ targets:
       - path: App/Config/ConfigTransaction.swift
       - path: App/Support/HomebrewInfo.swift
       - path: App/Support/ProcessRunner.swift
+      - path: App/Support/SiteBackup.swift
+      - path: App/Support/ProxyPresets.swift
+      - path: App/Support/SiteOptions.swift
       - path: App/Services/Apache/Config
       - path: App/Services/PHP/Config
       - path: App/Certificates/Config
@@ -128,10 +131,7 @@ targets:
 #if !SYSTEM_SERVICES
       - path: App/Mini/CaddyfileRenderer.swift
       - path: App/Mini/ValkeyClient.swift
-      - path: App/Mini/SiteBackup.swift
       - path: App/Mini/DatabaseProbe.swift
-      - path: App/Mini/ProxyPresets.swift
-      - path: App/Mini/SiteOptions.swift
 #endif
       - path: App/Views/HelpContent.swift
       - path: Profiles

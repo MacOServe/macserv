@@ -1,4 +1,3 @@
-#if !SYSTEM_SERVICES
 import Foundation
 
 /// Backs a website's folder up as a zip, named for the folder and the time. Uses macOS's own `ditto`, so the
@@ -36,4 +35,3 @@ enum SiteBackup {
         return target
     }
 }
-#endif

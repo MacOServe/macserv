@@ -17,6 +17,10 @@ Web serves websites from folders on this Mac.
 
 - Other computers reach the site at this Mac's address (shown at the top of Overview).
 - To test a domain name before it's on the internet, add it to /etc/hosts on the computer you're testing from.
+- Right-click a website in **Settings › Sites** and choose **Back Up Folder…** to save a zip of its web folder.
+- In a website's **Options**, **CORS** lets pages on other addresses read it (for APIs), and **Browser caching** can switch caching off while you work on a site.
+- A website that serves **An app (proxy)** has a **Framework** menu that fills in the usual port for Vite, Rails, Django, Flask and others.
+- A website set to **This Mac only** (address 127.0.0.1) also answers on the IPv6 address ::1, so names ending in .localhost work in the browser.
 #else
 Web serves websites from folders on this Mac.
 
@@ -39,6 +43,6 @@ Web serves websites from folders on this Mac.
 - Once a site is shared, other devices on your network reach it at this Mac's address and its port, such as http://your-mac.local:8080/. The **Sharing** page lists those links, and opens the System Settings pages for macOS's own sharing (File Sharing, Remote Login and so on).
 - **Websites** in the sidebar lists every website with a green dot when it's answering, and buttons to open it or copy its link.
 - **Databases** in the sidebar shows PostgreSQL, MariaDB, MySQL and Valkey servers already running on this Mac, with their addresses. A website that runs PHP can use them, and can also use SQLite, which needs nothing running: keep the database file in the website's own folder.
-- Valkey, if your copy of MacServ Mini includes it, is a fast in-memory store for apps (caching, sessions, queues). Start it from its own page; apps connect with the password shown there.
+- Caching (Valkey), if your copy of MacServ Mini includes it, is a fast in-memory store for apps (caching, sessions, queues). Start it from its own page; apps connect with the password shown there.
 - MacServ Mini can only read the folders you choose. If a folder is moved or deleted, remove the website and add it again.
 #endif

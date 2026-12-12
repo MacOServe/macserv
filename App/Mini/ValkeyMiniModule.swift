@@ -8,9 +8,9 @@ import SwiftUI
 @MainActor @Observable
 final class ValkeyMiniModule: ServiceModule {
     let id = "valkey"
-    let displayName = "Valkey"
+    let displayName = "Caching"
     let symbolName = "memorychip"
-    let summary = "Valkey, the open-source continuation of Redis: a fast in-memory store that apps use for caching, sessions and queues. Every connection needs its password."
+    let summary = "Caching, run by Valkey (the open-source continuation of Redis): a fast in-memory store that apps use for caching, sessions and queues. Every connection needs its password."
 
     static let label = "com.macserv.mini.valkey"
     private static let settingsName = "valkey"

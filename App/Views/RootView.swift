@@ -98,7 +98,6 @@ struct RootView: View {
                 }
                 #endif
                 Section("This Mac") {
-                    Label("System Information", systemImage: "info.circle").tag(SidebarItem.systemInfo)
                     #if !SYSTEM_SERVICES
                     Label("Websites", systemImage: "globe.badge.chevron.backward").tag(SidebarItem.websites)
                     Label("Sharing", systemImage: "person.2.wave.2").tag(SidebarItem.sharing)
@@ -127,6 +126,7 @@ struct RootView: View {
                     #endif
                 }
                 Section("Maintenance") {
+                    Label("System Information", systemImage: "info.circle").tag(SidebarItem.systemInfo)
                     #if SYSTEM_SERVICES
                     Label {
                         HStack {

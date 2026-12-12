@@ -25,6 +25,13 @@ xcodebuild -scheme MacServ -resolvePackageDependencies
 
 If Xcode says **Missing package product 'Yams'** (usually after DerivedData was deleted while the project was open), use **File › Packages › Resolve Package Versions**, or close and reopen the project. **File › Packages › Reset Package Caches** is the last resort.
 
+## Editions and tooling notes
+
+- `scripts/make-edition edition.json <folder>` builds an edition (such as MacServ Mini) from this source. Run `xcodegen generate` in the edition's folder afterwards, or its project is gone. An edition can lay its own files over the copy with `"overlay"` (its app icon, for instance).
+- Shared files change every edition: fix a view or a renderer here, then regenerate the editions.
+- Checking another app's container from a terminal inside VS Code needs Full Disk Access for **Visual Studio Code**, not for Terminal, and a restart of VS Code afterwards. Without it, reads fail with "Operation not permitted", which looks like a code bug and isn't.
+- Names ending in `.localhost` resolve to `::1` first. A server that listens only on `127.0.0.1` looks switched off in the browser, so listen on both (Apache and Caddy sites here do).
+
 ## Starting again from a clean Mac
 
 To test MacServ as a new user would see it, `scripts/reset-this-mac.sh` puts a development Mac back to before MacServ:

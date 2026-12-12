@@ -1,4 +1,3 @@
-#if !SYSTEM_SERVICES
 import Darwin
 import Foundation
 
@@ -43,4 +42,3 @@ enum ProxyPresets {
         "\(preset.name) — \(preset.port)" + (running ? "  ✓ running" : "")
     }
 }
-#endif

@@ -318,3 +318,28 @@ struct AddressEditTests {
         #expect(settings.websiteID(for: URL(string: "https://localhost/")!) == settings.defaultSite.id)
     }
 }
+
+struct ApacheSiteHeadersTests {
+    @Test func corsAndCachingBecomeHeaders() {
+        var site = WebSite()
+        site.domainName = "api.localhost"
+        let plain = ApacheConfigRenderer.siteContent(site, paths: testPaths).joined(separator: "\n")
+        #expect(!plain.contains("Access-Control") && !plain.contains("Cache-Control"))
+
+        site.cors = true
+        site.browserCache = .never
+        let text = ApacheConfigRenderer.siteContent(site, paths: testPaths).joined(separator: "\n")
+        #expect(text.contains("Header always set Access-Control-Allow-Origin \"*\""))
+        #expect(text.contains("Header always set Cache-Control \"no-store\""))
+        #expect(text.contains("<IfModule headers_module>"))
+
+        site.cors = false
+        site.browserCache = .day
+        #expect(ApacheConfigRenderer.siteContent(site, paths: testPaths).joined(separator: "\n").contains("max-age=86400"))
+    }
+
+    @Test func oldWebsitesDecodeWithoutTheNewOptions() throws {
+        let site = try JSONDecoder().decode(WebSite.self, from: Data(#"{"domainName": "a.example.com"}"#.utf8))
+        #expect(!site.cors && site.browserCache == .normal)
+    }
+}

@@ -129,6 +129,10 @@ struct WebSite: Codable, Equatable, Sendable, Identifiable {
     var useServerCache = true
     /// Only this Mac and the local network may visit it (private and link-local addresses).
     var localNetworkOnly = false
+    /// Lets web pages from other addresses read this website (CORS), and answers their preflight checks.
+    var cors = false
+    /// What browsers are told about keeping this website's pages (Cache-Control).
+    var browserCache = SiteOptions.Cache.normal
 
     // Aliases and redirects
     var aliases: [Alias] = []
@@ -175,6 +179,8 @@ struct WebSite: Codable, Equatable, Sendable, Identifiable {
         webDAV = try c.decodeIfPresent(Bool.self, forKey: .webDAV) ?? d.webDAV
         useServerCache = try c.decodeIfPresent(Bool.self, forKey: .useServerCache) ?? d.useServerCache
         localNetworkOnly = try c.decodeIfPresent(Bool.self, forKey: .localNetworkOnly) ?? d.localNetworkOnly
+        cors = try c.decodeIfPresent(Bool.self, forKey: .cors) ?? d.cors
+        browserCache = try c.decodeIfPresent(SiteOptions.Cache.self, forKey: .browserCache) ?? d.browserCache
         aliases = try c.decodeIfPresent([Alias].self, forKey: .aliases) ?? d.aliases
         redirects = try c.decodeIfPresent([Redirect].self, forKey: .redirects) ?? d.redirects
         realms = try c.decodeIfPresent([Realm].self, forKey: .realms) ?? d.realms

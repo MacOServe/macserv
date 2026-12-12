@@ -1,4 +1,3 @@
-#if !SYSTEM_SERVICES
 import Foundation
 
 /// What a website does beyond serving files, kept apart from the website itself: its access log, compression, CORS and caching.
@@ -36,4 +35,3 @@ struct SiteOptions: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey { case accessLog, compress, cors, cache }
 }
-#endif

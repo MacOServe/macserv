@@ -22,7 +22,7 @@ enum Component: String, CaseIterable, Identifiable, Codable, Sendable {
         #if SYSTEM_SERVICES
         case .mariadb: "MariaDB"
         case .postgresql: "PostgreSQL"
-        case .valkey: "Valkey"
+        case .valkey: "Caching (Valkey)"
         #endif
         #if SIGN_IN
         case .signIn: "Sign-in"

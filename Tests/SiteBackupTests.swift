@@ -1,4 +1,3 @@
-#if !SYSTEM_SERVICES
 import Foundation
 import Testing
 
@@ -35,4 +34,3 @@ struct SiteBackupTests {
         }
     }
 }
-#endif

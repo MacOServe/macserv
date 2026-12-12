@@ -475,6 +475,22 @@ enum ApacheConfigRenderer {
             add("    CacheDisable /")
             add("</IfModule>")
         }
+        if site.cors || site.browserCache != .normal {
+            add()
+            add("<IfModule headers_module>")
+            if site.cors {
+                add("    # Other websites' pages may read this one. Preflight checks (OPTIONS) get the same headers.")
+                add("    Header always set Access-Control-Allow-Origin \"*\"")
+                add("    Header always set Access-Control-Allow-Methods \"GET, POST, PUT, PATCH, DELETE, OPTIONS\"")
+                add("    Header always set Access-Control-Allow-Headers \"*\"")
+            }
+            switch site.browserCache {
+            case .normal: break
+            case .never: add("    Header always set Cache-Control \"no-store\"")
+            case .day: add("    Header always set Cache-Control \"public, max-age=86400\"")
+            }
+            add("</IfModule>")
+        }
         if !site.phpVersion.isEmpty {
             add()
             add("# PHP files go to PHP-FPM (\(site.phpVersion)). Only files that exist are passed on, so")
