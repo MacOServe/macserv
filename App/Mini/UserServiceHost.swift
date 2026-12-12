@@ -1,4 +1,5 @@
 #if !SYSTEM_SERVICES
+import Darwin
 import Foundation
 import Observation
 
@@ -40,6 +41,7 @@ final class UserServiceHost: ServiceHost {
     func startDaemon(_ label: String) async throws {
         guard var job = jobs[label] else { throw MacServError("\(label) isn't set up.") }
         if job.process?.isRunning == true { return }
+        await stopLeftovers(of: job.spec)
         guard let executable = job.spec.programArguments.first else { throw MacServError("No program given for \(label).") }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
@@ -57,6 +59,7 @@ final class UserServiceHost: ServiceHost {
             }
         }
         try process.run()
+        Self.recordPID(process.processIdentifier, for: label)
         job.process = process
         job.lastExit = nil
         jobs[label] = job
@@ -65,6 +68,7 @@ final class UserServiceHost: ServiceHost {
 
     func stopDaemon(_ label: String) async throws {
         setWanted(label, false)
+        try? FileManager.default.removeItem(atPath: Self.pidPath(for: label))
         guard let process = jobs[label]?.process else { return }
         jobs[label]?.process = nil
         process.terminate()
@@ -86,7 +90,34 @@ final class UserServiceHost: ServiceHost {
 
     /// Stops everything without forgetting what was running (the app is quitting).
     func stopAllForQuit() {
-        for job in jobs.values { job.process?.terminate() }
+        for job in jobs.values where job.process != nil {
+            job.process?.terminate()
+            try? FileManager.default.removeItem(atPath: Self.pidPath(for: job.spec.label))
+        }
+    }
+
+    // MARK: Leftovers
+
+    // A job the app started keeps running if the app is killed or crashes. Each job's process ID is
+    // written down when it starts, and a leftover one is stopped before the next launch starts it again.
+
+    private static func pidPath(for label: String) -> String { logsDirectory.appendingPathComponent("\(label).pid").path }
+
+    private static func recordPID(_ pid: Int32, for label: String) {
+        try? "\(pid)".write(toFile: pidPath(for: label), atomically: true, encoding: .utf8)
+    }
+
+    /// Stops a job left running by an earlier launch (only if that process ID is still the same program).
+    func stopLeftovers(of spec: DaemonSpec) async {
+        let path = Self.pidPath(for: spec.label)
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8), let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+              pid > 1, kill(pid, 0) == 0, let program = spec.programArguments.first else { return }
+        var buffer = [CChar](repeating: 0, count: 4096)
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0, String(cString: buffer) == program else { return }
+        kill(pid, SIGTERM)
+        for _ in 0..<50 where kill(pid, 0) == 0 { try? await Task.sleep(for: .milliseconds(100)) }
+        if kill(pid, 0) == 0 { kill(pid, SIGKILL) }
     }
 
     // MARK: Files (the app's own folders; nothing here is root's)

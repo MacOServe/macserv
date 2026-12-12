@@ -232,6 +232,7 @@ final class AppModel {
     }
 }
 #else
+import AppKit
 import Foundation
 import Observation
 
@@ -271,6 +272,10 @@ final class AppModel {
         keepAwake = KeepAwake(helper: host, activity: activity)
         monitor = Monitor(services: services, managedFormulae: { [] })
         monitor.activeServices = { [weak self] in self?.activeServices ?? [] }
+        // Jobs are children of the app: they stop when it quits.
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.prepareToQuit() }
+        }
         #if DASHBOARD
         monitor.every30Seconds = { [weak self] in
             guard let self else { return }
