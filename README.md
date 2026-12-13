@@ -65,7 +65,9 @@ The help topics are Markdown files in `Help/`, shown in the app (Help › MacSer
 
 ## Licence
 
-MacServ is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 of the License or (at your option) any later version. It's distributed in the hope that it will be useful, but **without any warranty**; see [LICENSE](LICENSE) for details.
+MacServ is licensed under the [Apache License, Version 2.0](LICENSE): you may use, change and redistribute it, including in commercial and closed-source products, provided you keep the copyright and licence notices (see [NOTICE](NOTICE)). It comes **without any warranty**. The name "MacServ" and its icons aren't covered by the licence.
+
+Releases up to 1.0.0-beta.4 were published under the GNU General Public License version 3; anyone who has those copies may keep using them under that licence.
 
 MacServ uses [Yams](https://github.com/jpsim/Yams) (MIT licence) to read YAML. The server software MacServ installs (Apache, PHP, MariaDB, lego, Apple's container tool and others) comes from Homebrew under each project's own licence.
 
