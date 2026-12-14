@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// Valkey, installed from Homebrew. It runs as its own hidden account, with a password MacServ
@@ -5,10 +6,10 @@ import SwiftUI
 @MainActor @Observable
 final class ValkeyModule: ServiceModule {
     let id = "valkey"
-    let displayName = "Valkey"
+    let displayName = "Caching"
     let symbolName = "memorychip"
     let summary = """
-        Valkey (the open-source continuation of Redis), installed from Homebrew: a fast in-memory \
+        Caching, run by Valkey (the open-source continuation of Redis) from Homebrew: a fast in-memory \
         store that apps use for caching, sessions and queues. Every connection needs its password.
         """
 
@@ -154,3 +155,4 @@ final class ValkeyModule: ServiceModule {
         return ValkeyStatus.parse(info)
     }
 }
+#endif

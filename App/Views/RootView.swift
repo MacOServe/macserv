@@ -2,19 +2,32 @@ import SwiftUI
 
 enum SidebarItem: Hashable {
     case overview
+    #if SYSTEM_SERVICES
     case quickSetup
     case certificates
+    #endif
+    #if SYSTEM_SERVICES
     case containers
     case fileSharing
     case users
     case builtIn
+    #endif
+    #if SYSTEM_SERVICES
     case tasks
     case backups
     case power
     case apps
+    #endif
     case systemInfo
+    #if !SYSTEM_SERVICES
+    case sharing
+    case databases
+    case websites
+    #endif
     case service(String)
+    #if SYSTEM_SERVICES
     case homebrew
+    #endif
     case activity
 }
 
@@ -44,14 +57,17 @@ struct RootView: View {
                         Image(systemName: "server.rack")
                     }
                     .tag(SidebarItem.overview)
+                    #if SYSTEM_SERVICES
                     Label("Quick Set-up", systemImage: "wand.and.stars").tag(SidebarItem.quickSetup)
                     Label("Certificates", systemImage: "checkmark.seal").tag(SidebarItem.certificates)
+                    #endif
                 }
                 Section("Services") {
                     // PHP lives in Web's PHP tab.
                     ForEach(model.activeServices.filter { $0.id != "php" }) { controller in
                         ServiceSidebarRow(controller: controller).tag(SidebarItem.service(controller.id))
                     }
+                    #if SYSTEM_SERVICES
                     if model.components.isEnabled(.containers) {
                         Label {
                             HStack {
@@ -77,15 +93,27 @@ struct RootView: View {
                         .tag(SidebarItem.fileSharing)
                         Label("Users & Groups", systemImage: "person.2").tag(SidebarItem.users)
                     }
+                    #endif
                 }
+                #if SYSTEM_SERVICES
                 Section("Apps") {
                     Label("Apps", systemImage: "square.grid.2x2").tag(SidebarItem.apps)
                 }
+                #endif
                 Section("This Mac") {
-                    Label("System Information", systemImage: "info.circle").tag(SidebarItem.systemInfo)
+                    #if !SYSTEM_SERVICES
+                    Label("Websites", systemImage: "globe.badge.chevron.backward").tag(SidebarItem.websites)
+                    Label("Sharing", systemImage: "person.2.wave.2").tag(SidebarItem.sharing)
+                    Label("Databases", systemImage: "cylinder.split.1x2").tag(SidebarItem.databases)
+                    #endif
+                    #if SYSTEM_SERVICES
                     Label("Built-in Services", systemImage: "macwindow.on.rectangle").tag(SidebarItem.builtIn)
+                    #endif
+                    #if SYSTEM_SERVICES
                     Label("Scheduled Tasks", systemImage: "calendar.badge.clock").tag(SidebarItem.tasks)
                     Label("Backups", systemImage: "externaldrive.badge.timemachine").tag(SidebarItem.backups)
+                    #endif
+                    #if SYSTEM_SERVICES
                     Label {
                         HStack {
                             Text("Power")
@@ -98,8 +126,11 @@ struct RootView: View {
                         Image(systemName: "power")
                     }
                     .tag(SidebarItem.power)
+                    #endif
                 }
                 Section("Maintenance") {
+                    Label("System Information", systemImage: "info.circle").tag(SidebarItem.systemInfo)
+                    #if SYSTEM_SERVICES
                     Label {
                         HStack {
                             Text("Homebrew")
@@ -112,6 +143,7 @@ struct RootView: View {
                         Image(systemName: "shippingbox")
                     }
                     .tag(SidebarItem.homebrew)
+                    #endif
                     Label("Activity", systemImage: "list.bullet.rectangle").tag(SidebarItem.activity)
                     SettingsLink {
                         Label("Settings…", systemImage: "gearshape")
@@ -125,10 +157,13 @@ struct RootView: View {
             switch selection {
             case .overview, nil:
                 OverviewView(selection: $selection)
+            #if SYSTEM_SERVICES
             case .quickSetup:
                 WizardsView()
             case .certificates:
                 CertificatesView()
+            #endif
+            #if SYSTEM_SERVICES
             case .containers:
                 ContainersView()
             case .fileSharing:
@@ -137,16 +172,29 @@ struct RootView: View {
                 UsersView()
             case .builtIn:
                 BuiltInView(selection: $selection)
+            #endif
+            #if SYSTEM_SERVICES
             case .tasks:
                 TasksView()
             case .backups:
                 BackupsView(selection: $selection)
+            #endif
+            #if SYSTEM_SERVICES
             case .power:
                 PowerView()
             case .apps:
                 AppsView()
+            #endif
             case .systemInfo:
                 SystemInfoView()
+            #if !SYSTEM_SERVICES
+            case .sharing:
+                SharingView()
+            case .databases:
+                DatabasesView()
+            case .websites:
+                WebsitesView(selection: $selection)
+            #endif
             case .service(let id):
                 if id == "php", let web = model.controller(id: "apache") {
                     // PHP is a tab of Web.
@@ -155,16 +203,21 @@ struct RootView: View {
                     ServiceDetailView(controller: controller, selection: $selection)
                         .id(id)
                 }
+            #if SYSTEM_SERVICES
             case .homebrew:
                 HomebrewView()
+            #endif
             case .activity:
                 ActivityView()
             }
         }
+        #if SYSTEM_SERVICES
         .sheet(isPresented: Bindable(model).isShowingSetup) {
             SetupAssistantView()
         }
         .sheet(isPresented: $finishingImport) { FinishImportSheet() }
+        #endif
+        #if SYSTEM_SERVICES
         .alert("Move MacServ to your Applications folder?", isPresented: $offerMove) {
             Button("Move to Applications") {
                 do { try ApplicationsFolder.moveAndRelaunch() } catch { moveError = error.localizedDescription }
@@ -183,16 +236,21 @@ struct RootView: View {
             // Opened again by an import: carry on with it.
             finishingImport = model.migration.pending != nil
         }
+        #endif
+        #if SYSTEM_SERVICES
         .task {
             // Notice when the user approves the helper in System Settings.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
+                #if SYSTEM_SERVICES
                 if !model.helper.isReady, !model.isShowingSetup {
                     await model.helper.refresh()
                 }
+                #endif
                 await model.runStartupTasks()
             }
         }
+        #endif
     }
 }
 

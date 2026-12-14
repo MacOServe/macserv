@@ -1,6 +1,7 @@
 ---
 title: "Run something on a schedule"
 symbol: calendar.badge.clock
+requires: SYSTEM_SERVICES
 order: 14
 image: tasks.png
 ---

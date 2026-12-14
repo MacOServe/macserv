@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// First-run walkthrough: Homebrew, then the privileged helper.
@@ -147,3 +148,4 @@ struct SetupAssistantView: View {
         }
     }
 }
+#endif

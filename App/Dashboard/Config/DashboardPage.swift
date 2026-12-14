@@ -144,7 +144,7 @@ function render(content, status) {
     notices.append(el("p", { class: "notice" }, "The server's status isn't available yet. It's checked every minute."));
   } else if (now - status.time > STALE_SECONDS) {
     notices.append(el("p", { class: "notice" },
-      "The status was last checked at " + new Date(status.time * 1000).toLocaleTimeString() + ". Its job may have stopped: open MacServ to check."));
+      "The status was last checked at " + new Date(status.time * 1000).toLocaleTimeString() + ". Its job may have stopped: open \#(Edition.productName) to check."));
   }
 
   // Tiles, by group.
@@ -169,7 +169,7 @@ function render(content, status) {
     groups.append(el("h2", {}, group), grid);
   }
   if (tiles.length === 0) {
-    groups.append(el("p", { class: "muted" }, "No apps or websites yet. Install apps in MacServ's Apps."));
+    groups.append(el("p", { class: "muted" }, "\#(Edition.usesSystemServices ? "No apps or websites yet. Install apps in MacServ's Apps." : "No websites yet. Add one in Web.")"));
   }
 
   // Server status.
@@ -195,7 +195,7 @@ function render(content, status) {
     const disk = 1 - status.disk.free / Math.max(1, status.disk.total);
     card("Disk free", bytes(status.disk.free), "Of " + bytes(status.disk.total), disk);
   }
-  if (content) {
+  if (content && \#(Edition.usesSystemServices)) {
     card("Updates", content.updates === 0 ? "None" : String(content.updates),
          content.updates === 1 ? "A package can be upgraded in MacServ" : content.updates > 1 ? "Packages can be upgraded in MacServ" : "Everything is up to date");
   }
@@ -221,7 +221,7 @@ function render(content, status) {
 
   const updated = content && content.updated ? new Date(content.updated) : null;
   document.getElementById("subtitle").textContent = status ? "Checked " + new Date(status.time * 1000).toLocaleTimeString() : "";
-  document.getElementById("footer").textContent = "Made by MacServ. This page only shows the server; manage it in MacServ." +
+  document.getElementById("footer").textContent = "Made by \#(Edition.productName). This page only shows the server; manage it in \#(Edition.productName)." +
     (updated ? " Apps, alerts and updates as of " + updated.toLocaleString() + "." : "");
 }
 

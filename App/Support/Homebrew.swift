@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 import Observation
 
@@ -196,3 +197,4 @@ final class Homebrew {
         activity.add("Homebrew", title + " — done.")
     }
 }
+#endif

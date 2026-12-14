@@ -1,3 +1,5 @@
+#if SYSTEM_SERVICES
+import AppKit
 import SwiftUI
 
 // MARK: - Sites pane
@@ -11,6 +13,7 @@ struct ApacheSitesPane: View {
     @Binding var requestedEdit: UUID?
     @State private var selection: WebSite.ID?
     @State private var editing: WebSite?
+    @State private var backupError: String?
 
     private var isDefaultSelected: Bool { selection == draft.defaultSite.id }
 
@@ -38,6 +41,9 @@ struct ApacheSitesPane: View {
             .contextMenu(forSelectionType: WebSite.ID.self) { ids in
                 if let id = ids.first {
                     Button("Edit…") { edit(id) }
+                    if let site = site(id), !site.isProxy {
+                        Button("Back Up Folder…") { backUp(site) }
+                    }
                     if id != draft.defaultSite.id {
                         Button("Duplicate") { duplicate(id) }
                         Divider()
@@ -64,6 +70,11 @@ struct ApacheSitesPane: View {
             }
             .buttonStyle(.borderless)
             .padding(8)
+        }
+        .alert("The backup couldn't be made", isPresented: Binding(get: { backupError != nil }, set: { if !$0 { backupError = nil } })) {
+            Button("OK") { backupError = nil }
+        } message: {
+            Text(backupError ?? "")
         }
         .task(id: requestedEdit) {
             guard let id = requestedEdit else { return }
@@ -121,6 +132,28 @@ struct ApacheSitesPane: View {
         if site.webDAV { parts.append("WebDAV") }
         if !site.realms.isEmpty { parts.append("\(site.realms.count) realm\(site.realms.count == 1 ? "" : "s")") }
         return parts.joined(separator: " · ")
+    }
+
+    private func site(_ id: WebSite.ID) -> WebSite? {
+        id == draft.defaultSite.id ? draft.defaultSite : draft.sites.first { $0.id == id }
+    }
+
+    /// Saves a zip of the website's folder where you choose, and shows it in the Finder.
+    private func backUp(_ site: WebSite) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Save Backup Here"
+        panel.message = "Choose where to save a zip of \(site.displayName)'s web folder."
+        guard panel.runModal() == .OK, let destination = panel.url else { return }
+        let folder = URL(fileURLWithPath: site.documentRoot)
+        Task {
+            do {
+                let made = try await SiteBackup.make(of: folder, into: destination)
+                NSWorkspace.shared.activateFileViewerSelecting([made])
+            } catch { backupError = error.localizedDescription }
+        }
     }
 
     private func addSite() {
@@ -274,6 +307,12 @@ private struct SiteGeneralPane: View {
                 if site.isProxy {
                     HStack {
                         TextField("App address", text: $site.proxyTarget, prompt: Text("http://127.0.0.1:20000"))
+                        Menu("Framework") {
+                            ForEach(ProxyPresets.all) { preset in
+                                Button(ProxyPresets.title(preset, running: ProxyPresets.isListening(preset.port))) { site.proxyTarget = "http://127.0.0.1:\(preset.port)" }
+                            }
+                        }
+                        .fixedSize()
                         Menu("Container") {
                             let choices = containerChoices
                             if choices.isEmpty { Text("No container publishes a port to this Mac yet") }
@@ -350,11 +389,15 @@ private struct SiteGeneralPane: View {
 
     /// Containers' ports published to this Mac, for the proxy target menu.
     private var containerChoices: [(title: String, url: String)] {
+        #if SYSTEM_SERVICES
         model.containers.containers.flatMap { container in
             container.ports.filter { $0.proto == "tcp" }.map { port in
                 ("\(container.name) (port \(port.containerPort))", "http://127.0.0.1:\(port.hostPort)")
             }
         }
+        #else
+        []
+        #endif
     }
 
     /// Without an index file (and with folder listing off) visitors get "403 Forbidden".
@@ -475,6 +518,15 @@ private struct SiteOptionsPane: View {
                 Toggle("Use the server cache (when it's on in Caching)", isOn: $site.useServerCache)
             } footer: {
                 Text("Folder listings appear only when a folder has no index file. .htaccess files are common in PHP applications such as WordPress.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Let other websites' pages read this one (CORS)", isOn: $site.cors)
+                Picker("Browser caching", selection: $site.browserCache) {
+                    ForEach(SiteOptions.Cache.allCases) { Text($0.title).tag($0) }
+                }
+            } footer: {
+                Text("CORS suits an API that pages on other addresses call. “Never cache” stops browsers keeping old copies while you work on the site.")
                     .foregroundStyle(.secondary)
             }
             Section {
@@ -721,3 +773,4 @@ struct WebFolderAccessRow: View {
         await check()
     }
 }
+#endif

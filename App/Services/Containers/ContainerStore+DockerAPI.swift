@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 
 /// Containers › Settings › Docker-compatible API: socktainer as a launch agent.
@@ -49,3 +50,4 @@ extension ContainerStore {
         }
     }
 }
+#endif

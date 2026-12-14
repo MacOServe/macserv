@@ -40,6 +40,15 @@ struct StatusBadge: View {
     }
 }
 
+#if !SYSTEM_SERVICES
+/// An edition that runs as the user has no helper to wait for.
+struct HelperBanner: View {
+    @Binding var selection: SidebarItem?
+    var body: some View { EmptyView() }
+}
+#endif
+
+#if SYSTEM_SERVICES
 /// Shown wherever a feature needs the helper and it isn't ready.
 struct HelperBanner: View {
     @Environment(AppModel.self) private var model
@@ -69,6 +78,8 @@ struct HelperBanner: View {
         }
     }
 }
+
+#endif
 
 /// "Waiting for the previous helper to quit… 23 s", updated every second.
 struct HelperReplacementCountdown: View {

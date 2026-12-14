@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 import Observation
 
@@ -62,3 +63,4 @@ final class BackupsStore {
         }
     }
 }
+#endif

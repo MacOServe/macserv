@@ -15,7 +15,7 @@ for file in Help/*.md; do
     name=$(basename "$file" .md)
     id=${name#*-}
     # unifdef exits 1 when it changed something; only 2 is an error.
-    /usr/bin/unifdef -t -B -DSIGN_IN -DTEST_ADDRESSES -DDNS_SERVER -DALL_APPS -DCOMMUNITY_APPS "$file" > "$site/_help/$id.md.tmp" || [ $? -eq 1 ]
+    /usr/bin/unifdef -t -B -DSYSTEM_SERVICES -DSIGN_IN -DTEST_ADDRESSES -DDNS_SERVER -DDASHBOARD -DALL_APPS -DCOMMUNITY_APPS "$file" > "$site/_help/$id.md.tmp" || [ $? -eq 1 ]
     # After the opening ---: the page's layout and address.
     { echo "---"; echo "layout: help"; echo "permalink: /help/$id/"; tail -n +2 "$site/_help/$id.md.tmp"; } > "$site/_help/$id.md"
     rm "$site/_help/$id.md.tmp"

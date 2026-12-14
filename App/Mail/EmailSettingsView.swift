@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// Settings › Email: the mail server MacServ sends through (alerts, and Sign-in's messages),
@@ -140,3 +141,4 @@ struct EmailSettingsView: View {
         }
     }
 }
+#endif

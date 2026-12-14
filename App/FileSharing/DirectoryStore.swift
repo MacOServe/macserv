@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 import Observation
 
@@ -118,3 +119,4 @@ final class DirectoryStore {
         return succeeded
     }
 }
+#endif

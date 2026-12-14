@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 #if DNS_SERVER
 import Foundation
 
@@ -102,4 +103,5 @@ extension AppsStore {
         activity.add("Apps", "AdGuard Home is now \(download.tag).")
     }
 }
+#endif
 #endif

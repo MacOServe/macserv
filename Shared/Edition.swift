@@ -10,12 +10,24 @@ enum Edition {
     /// Load app profiles from the profiles repository.
     static let communityProfiles = true
 
+    /// What the app is called on screen. A fork or edition changes this (make-edition's "product_name").
+    static let productName = "MacServ"
+    /// True where the root helper and Homebrew do the work (the full edition); false in the sandboxed one.
+    #if SYSTEM_SERVICES
+    static let usesSystemServices = true
+    #else
+    static let usesSystemServices = false
+    #endif
+
     static func allows(_ appID: String) -> Bool { approvedApps?.contains(appID) ?? true }
 
     /// The features compiled in, plus ALL_APPS (no approved list) and COMMUNITY_APPS: the
     /// conditions Help's `#if` lines and `requires:` use.
     static var conditions: Set<String> {
         var found = Set<String>()
+        #if SYSTEM_SERVICES
+        found.insert("SYSTEM_SERVICES")
+        #endif
         #if SIGN_IN
         found.insert("SIGN_IN")
         #endif

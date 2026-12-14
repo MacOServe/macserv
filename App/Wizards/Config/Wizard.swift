@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 
 /// Quick set-up for the common jobs: a few questions, then a list of steps that each use what
@@ -283,3 +284,4 @@ enum Wizard: String, CaseIterable, Identifiable, Sendable {
         """
     }
 }
+#endif

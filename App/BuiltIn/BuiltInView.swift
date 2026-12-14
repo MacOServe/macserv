@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// macOS's own sharing services, and shortcuts to its admin utilities.
@@ -221,3 +222,4 @@ struct BuiltInView: View {
 
     private func bytes(_ value: Int64) -> String { ByteCountFormatter.string(fromByteCount: value, countStyle: .file) }
 }
+#endif

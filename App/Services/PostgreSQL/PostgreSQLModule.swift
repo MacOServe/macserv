@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// PostgreSQL. Runs as macOS's own _postgres account with its data in MacServ's folder. You
@@ -318,3 +319,4 @@ final class PostgreSQLModule: ServiceModule {
         try await context.helper.removeFile(backup.folder)
     }
 }
+#endif

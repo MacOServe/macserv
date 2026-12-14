@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 
 /// Updating a container app to a newer version of its profile (see ProfileUpgrade).
@@ -78,3 +79,4 @@ extension AppsStore {
         app.url.hasSuffix("/") ? String(app.url.dropLast()) : app.url
     }
 }
+#endif

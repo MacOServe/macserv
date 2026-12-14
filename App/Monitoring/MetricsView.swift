@@ -2,7 +2,7 @@ import Charts
 import SwiftUI
 
 /// A service's resource graphs: one measure per chart (never two scales on one chart), filled
-/// in every 5 seconds while MacServ is open.
+/// in every 5 seconds while \(Edition.productName) is open.
 struct MetricsView: View {
     @Environment(AppModel.self) private var model
     let controller: ServiceController
@@ -26,7 +26,7 @@ struct MetricsView: View {
                     .labelsHidden()
                     .fixedSize()
                     Spacer()
-                    Text("Updated every 5 seconds while MacServ is open")
+                    Text("Updated every 5 seconds while \(Edition.productName) is open")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

@@ -1,6 +1,7 @@
 ---
 title: "Back up folders"
 symbol: externaldrive.badge.timemachine
+requires: SYSTEM_SERVICES
 order: 12
 image: backups.png
 ---

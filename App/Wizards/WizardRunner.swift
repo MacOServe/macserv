@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 import Observation
 
@@ -93,7 +94,7 @@ final class WizardRunner {
                 site.certificateID = certificate.id
                 site.redirectToHTTPS = true
             }
-            try await model.apps.addWebsite(site, model: model)
+            try await model.addWebsite(site)
             return nil
 
         case .dashboard(let domain):
@@ -153,3 +154,4 @@ final class WizardRunner {
         if let error { throw MacServError(error) }
     }
 }
+#endif

@@ -248,8 +248,10 @@ enum ApacheConfigRenderer {
             var directives: [String] = []
             for (address, port) in entries {
                 if !address.isEmpty, allAddressPorts.contains(port) { continue }
-                let directive = ApacheSettings.ListenAddress(address: address, port: port).directive + suffix
-                if seen.insert(directive).inserted { directives.append(directive) }
+                for each in ApacheSettings.addresses(for: address) {
+                    let directive = ApacheSettings.ListenAddress(address: each, port: port).directive + suffix
+                    if seen.insert(directive).inserted { directives.append(directive) }
+                }
             }
             return directives
         }
@@ -504,6 +506,22 @@ enum ApacheConfigRenderer {
         if !site.useServerCache || site.needsSignIn {
             add("<IfModule cache_module>")
             add("    CacheDisable /")
+            add("</IfModule>")
+        }
+        if site.cors || site.browserCache != .normal {
+            add()
+            add("<IfModule headers_module>")
+            if site.cors {
+                add("    # Other websites' pages may read this one. Preflight checks (OPTIONS) get the same headers.")
+                add("    Header always set Access-Control-Allow-Origin \"*\"")
+                add("    Header always set Access-Control-Allow-Methods \"GET, POST, PUT, PATCH, DELETE, OPTIONS\"")
+                add("    Header always set Access-Control-Allow-Headers \"*\"")
+            }
+            switch site.browserCache {
+            case .normal: break
+            case .never: add("    Header always set Cache-Control \"no-store\"")
+            case .day: add("    Header always set Cache-Control \"public, max-age=86400\"")
+            }
             add("</IfModule>")
         }
         if !site.phpVersion.isEmpty {

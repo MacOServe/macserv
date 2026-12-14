@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 struct HelperView: View {
@@ -198,3 +199,4 @@ private struct RemoveMacServView: View {
         .task { fullDiskAccess = await model.helper.hasFullDiskAccess() }
     }
 }
+#endif

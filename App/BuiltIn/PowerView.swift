@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// Power settings and schedules (pmset): reading needs no special rights; changes go through
@@ -245,3 +246,4 @@ private struct DaysPicker: View {
         }
     }
 }
+#endif

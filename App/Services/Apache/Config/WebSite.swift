@@ -129,6 +129,10 @@ struct WebSite: Codable, Equatable, Sendable, Identifiable {
     var useServerCache = true
     /// Only this Mac and the local network may visit it (private and link-local addresses).
     var localNetworkOnly = false
+    /// Lets web pages from other addresses read this website (CORS), and answers their preflight checks.
+    var cors = false
+    /// What browsers are told about keeping this website's pages (Cache-Control).
+    var browserCache = SiteOptions.Cache.normal
 
     // Aliases and redirects
     var aliases: [Alias] = []
@@ -175,6 +179,8 @@ struct WebSite: Codable, Equatable, Sendable, Identifiable {
         webDAV = try c.decodeIfPresent(Bool.self, forKey: .webDAV) ?? d.webDAV
         useServerCache = try c.decodeIfPresent(Bool.self, forKey: .useServerCache) ?? d.useServerCache
         localNetworkOnly = try c.decodeIfPresent(Bool.self, forKey: .localNetworkOnly) ?? d.localNetworkOnly
+        cors = try c.decodeIfPresent(Bool.self, forKey: .cors) ?? d.cors
+        browserCache = try c.decodeIfPresent(SiteOptions.Cache.self, forKey: .browserCache) ?? d.browserCache
         aliases = try c.decodeIfPresent([Alias].self, forKey: .aliases) ?? d.aliases
         redirects = try c.decodeIfPresent([Redirect].self, forKey: .redirects) ?? d.redirects
         realms = try c.decodeIfPresent([Realm].self, forKey: .realms) ?? d.realms
@@ -185,15 +191,14 @@ struct WebSite: Codable, Equatable, Sendable, Identifiable {
     // MARK: - Derived values
 
     /// What goes in `<VirtualHost …>`.
-    var virtualHostAddress: String {
-        if address.isEmpty { return "*:\(port)" }
-        return address.contains(":") ? "[\(address)]:\(port)" : "\(address):\(port)"
-    }
+    var virtualHostAddress: String { Self.virtualHostAddress(address, port: port) }
 
     /// The `<VirtualHost …>` address for HTTPS.
-    var httpsVirtualHostAddress: String {
-        if address.isEmpty { return "*:\(httpsPort)" }
-        return address.contains(":") ? "[\(address)]:\(httpsPort)" : "\(address):\(httpsPort)"
+    var httpsVirtualHostAddress: String { Self.virtualHostAddress(address, port: httpsPort) }
+
+    private static func virtualHostAddress(_ address: String, port: Int) -> String {
+        if address.isEmpty { return "*:\(port)" }
+        return ApacheSettings.addresses(for: address).map { $0.contains(":") ? "[\($0)]:\(port)" : "\($0):\(port)" }.joined(separator: " ")
     }
 
     var httpsURL: URL? {

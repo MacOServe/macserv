@@ -1,12 +1,33 @@
 import SwiftUI
 
+/// A request to open a service's page on a particular tab (and, for Web, at a particular website), made from another page.
+@MainActor
+enum ServiceNavigation {
+    private static var request: (service: String, tab: ServiceDetailView.Tab)?
+    /// The website the Web settings page should scroll to.
+    static var site: UUID?
+
+    static func open(_ service: String, tab: ServiceDetailView.Tab, site: UUID? = nil, selection: Binding<SidebarItem?>) {
+        request = (service, tab)
+        self.site = site
+        selection.wrappedValue = .service(service)
+    }
+
+    static func take(for service: String) -> ServiceDetailView.Tab? {
+        guard let request, request.service == service else { return nil }
+        self.request = nil
+        return request.tab
+    }
+}
+
 struct ServiceDetailView: View {
     enum Tab: String, CaseIterable, Identifiable {
         case overview = "Overview"
         /// Web only: PHP's own page, embedded.
         case php = "PHP"
-        case graphs = "Graphs"
         case settings = "Settings"
+        // Graphs sit beside Logs: the two you look at together when something's wrong.
+        case graphs = "Graphs"
         case logs = "Logs"
         var id: Self { self }
     }
@@ -22,7 +43,7 @@ struct ServiceDetailView: View {
         self.controller = controller
         self._selection = selection
         self.embedded = embedded
-        self._tab = State(initialValue: initialTab)
+        self._tab = State(initialValue: ServiceNavigation.take(for: controller.id) ?? initialTab)
     }
 
     /// PHP, when this is Web's page and PHP is switched on in Components.
@@ -85,12 +106,12 @@ struct ServiceDetailView: View {
     }
 
     @ViewBuilder private var actions: some View {
-        let busy = controller.isWorking || model.homebrew.isBusy
+        let busy = controller.isWorking || model.packages.isBusy
         if !controller.isPackageInstalled {
             Button("Install") { Task { await controller.install() } }
-                .disabled(busy || !model.homebrew.isAvailable)
+                .disabled(busy || !model.packages.isAvailable)
         } else {
-            let helperReady = model.helper.isReady
+            let helperReady = model.host.isReady
             let running = controller.state == .running || controller.state == .partiallyRunning
             HStack {
                 Button("Start") { Task { await controller.start() } }
@@ -105,9 +126,11 @@ struct ServiceDetailView: View {
 
     private var overview: some View {
         Form {
+            #if SYSTEM_SERVICES
             if !model.helper.isReady {
                 Section { HelperBanner(selection: $selection) }
             }
+            #endif
             if !controller.conflicts.isEmpty {
                 Section("Needs attention") {
                     ForEach(controller.conflicts) { conflict in
@@ -171,10 +194,12 @@ struct ServiceDetailView: View {
             Section("About") {
                 Text(controller.module.summary)
             }
+            #if SYSTEM_SERVICES
             packages
+            #endif
             Section("Processes") {
                 if controller.daemonStatuses.isEmpty {
-                    Text(model.helper.isReady ? "No information yet." : "Enable the helper to see process status.")
+                    Text(model.host.isReady ? "No information yet." : "Enable the helper to see process status.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(controller.daemonStatuses.keys.sorted(), id: \.self) { label in
@@ -190,7 +215,7 @@ struct ServiceDetailView: View {
     }
 
     @ViewBuilder private var packages: some View {
-        let homebrew = model.homebrew
+        let homebrew = model.packages
         let outdated = controller.outdatedFormulae
         let rollback = controller.rollbackVersions
         let busy = controller.isWorking || homebrew.isBusy

@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// Server Admin's File Sharing: the SMB server, its shares, and who can use them.
@@ -271,3 +272,4 @@ private struct ShareEditor: View {
         }
     }
 }
+#endif

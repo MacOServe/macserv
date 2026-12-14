@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import AppKit
 import SwiftUI
 
@@ -272,3 +273,4 @@ struct WizardSheet: View {
         if wizard == .backups { answers.backupSources = Wizard.suggestedBackupSources() }
     }
 }
+#endif

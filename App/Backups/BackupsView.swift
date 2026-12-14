@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -15,7 +16,7 @@ struct BackupsView: View {
 
     var body: some View {
         Form {
-            if !model.helper.isReady {
+            if !model.host.isReady {
                 Section { HelperBanner(selection: .constant(nil)) }
             }
             if let error = store.lastError ?? model.tasks.lastError {
@@ -29,13 +30,14 @@ struct BackupsView: View {
                 }
                 ForEach(store.jobs) { job in row(job) }
                 Button("New Backup…") { editing = newJob() }
-                    .disabled(!model.helper.isReady)
+                    .disabled(!model.host.isReady)
             } header: {
                 Text("Folder backups")
             } footer: {
                 footer("A copy keeps an up-to-date copy of the folders with rsync, sending only what changed. An archive makes a dated, compressed .tar.gz file each time and keeps the newest few. Backups run as scheduled tasks, so they run with nobody logged in; if the destination disk isn't connected, the run fails and (if you choose) MacServ alerts you.")
             }
 
+            #if SYSTEM_SERVICES
             Section {
                 LabeledContent("This Mac's Time Machine") {
                     HStack {
@@ -55,6 +57,7 @@ struct BackupsView: View {
             } footer: {
                 footer("Time Machine backs up the whole Mac, with hourly history. Use it as well as folder backups: a second copy, kept somewhere else, is what saves you when a disk fails.")
             }
+            #endif
 
             if model.controller(id: "mariadb") != nil {
                 Section {
@@ -75,7 +78,9 @@ struct BackupsView: View {
         .navigationTitle("Backups")
         .task {
             await model.tasks.refresh()
+            #if SYSTEM_SERVICES
             await model.builtIn.refresh()
+            #endif
         }
         .sheet(item: $editing) { job in BackupEditor(job: job) }
         .sheet(item: $showingLog) { task in BackupLogSheet(task: task) }
@@ -112,7 +117,7 @@ struct BackupsView: View {
             Spacer()
             if busy { ProgressView().controlSize(.small) }
             Button("Back Up Now") { Task { await store.runNow(job) } }
-                .disabled(!enabled || busy || !model.helper.isReady)
+                .disabled(!enabled || busy || !model.host.isReady)
             Button("Log…") { showingLog = task }.disabled(task == nil)
             Button("Edit…") {
                 var current = job
@@ -122,7 +127,7 @@ struct BackupsView: View {
             Toggle("On", isOn: Binding(get: { enabled }, set: { on in Task { await store.setEnabled(job, on) } }))
                 .toggleStyle(.switch)
                 .labelsHidden()
-                .disabled(busy || !model.helper.isReady)
+                .disabled(busy || !model.host.isReady)
             Button(role: .destructive) { deleting = job } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Delete")
@@ -316,3 +321,4 @@ private struct BackupLogSheet: View {
         .onAppear { text = model.tasks.log(of: task) }
     }
 }
+#endif

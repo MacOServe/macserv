@@ -9,7 +9,12 @@ The edition file (JSON):
       "approved_apps": ["docmost"],      // the apps it offers by id; leave out for every app
       "community_profiles": false,       // load app profiles from the profiles repository
       "features": [],                    // which of SIGN_IN, TEST_ADDRESSES, DNS_SERVER, DASHBOARD to keep
-      "keep": ["README.md"]              // files in DESTINATION to leave alone (optional)
+      "project_replace": [["old", "new"]],  // text to replace in project.yml (once each), after the fences are applied
+      "leave_out": ["App/Services/MariaDB/"],  // files (or folders, ending in /) this edition doesn't have, and the tests of them
+      "product_name": "MacServ",         // what the app is called on screen
+      "system_services": true,           // keep what needs the root helper and Homebrew (databases, containers, file sharing…)
+      "keep": ["README.md"],             // files in DESTINATION to leave alone (optional)
+      "overlay": "Edition/Overlay"       // a folder in DESTINATION whose files replace the copy's, same paths (optional; list it in "keep")
     }
 
 DESTINATION is made (or, if it's already an edition, refreshed): everything in it is replaced
@@ -26,6 +31,7 @@ import subprocess
 import sys
 
 FEATURES = ["SIGN_IN", "TEST_ADDRESSES", "DNS_SERVER", "DASHBOARD"]
+NO_HELPER_LEFT_OUT = {"scripts/make-release.sh", "scripts/reset-this-mac.sh", "DEVELOPING.md"}
 SCRIPTS_LEFT_OUT = {"scripts/make-edition", "scripts/export-site", ".github/FUNDING.yml", "TESTING.md", "ARCHITECTURE.md", "CHANGELOG.md", "ROADMAP.md"}
 
 
@@ -43,6 +49,10 @@ def main():
     approved = edition.get("approved_apps")
     community = bool(edition.get("community_profiles", approved is None))
     features = edition.get("features", [])
+    system_services = bool(edition.get("system_services", True))
+    project_replace = edition.get("project_replace", [])
+    product_name = edition.get("product_name")
+    leave_out = edition.get("leave_out", [])
     unknown = set(features) - set(FEATURES)
     if unknown:
         fail(f"unknown features: {', '.join(sorted(unknown))}")
@@ -53,12 +63,18 @@ def main():
 
     # Conditions for unifdef: kept ones are defined, the rest undefined.
     conditions = {name: name in features for name in FEATURES}
+    conditions["SYSTEM_SERVICES"] = system_services
     conditions["ALL_APPS"] = approved is None
     conditions["COMMUNITY_APPS"] = community
 
     files = subprocess.run(["git", "-C", source, "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
                            check=True, capture_output=True, text=True).stdout.split("\0")
     files = sorted(f for f in files if f and os.path.isfile(os.path.join(source, f)) and f not in SCRIPTS_LEFT_OUT)
+    if not system_services:
+        # No helper to build, sign or reset: the edition has none of its files.
+        files = [f for f in files if not f.startswith("Helper/") and f not in NO_HELPER_LEFT_OUT]
+    if leave_out:
+        files = [f for f in files if not any(f == p or (p.endswith("/") and f.startswith(p)) for p in leave_out)]
 
     # Clear the destination, keeping its history and its own files.
     keep = {".git", os.path.relpath(edition_path, destination)} | set(edition.get("keep", []))
@@ -96,6 +112,17 @@ def main():
             data = result.stdout
             if not data.strip():
                 continue   # the whole file was a removed feature
+            if relative == "project.yml":
+                text = data.decode()
+                # A source folder or file that was left out is no longer listed.
+                for p in leave_out:
+                    inside = r"(?:/[^\n]*)?" if p.endswith("/") else ""
+                    text = re.sub(r"(?m)^ *- path: " + re.escape(p.rstrip("/")) + inside + r"\n(?: {8,}.*\n)*", "", text)
+                for old, new in project_replace:
+                    if text.count(old) < 1:
+                        fail(f"project_replace: {old!r} isn't in project.yml")
+                    text = text.replace(old, new, 1)
+                data = text.encode()
         if relative.startswith("Help/images/") and not full:
             continue
         if relative.startswith("Help/") and relative.endswith(".md") and not full:
@@ -115,6 +142,18 @@ def main():
         shutil.copymode(os.path.join(source, relative), target)
         copied += 1
 
+    # The edition's own versions of files (its app icon, say): a folder of the destination, laid over the copy.
+    overlay = edition.get("overlay")
+    if overlay:
+        root = os.path.join(destination, overlay)
+        if not os.path.isdir(root):
+            fail(f"overlay: {overlay} isn't a folder in the destination")
+        for folder, _, names in os.walk(root):
+            for name in names:
+                target = os.path.join(destination, os.path.relpath(os.path.join(folder, name), root))
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                shutil.copyfile(os.path.join(folder, name), target)
+
     # The edition's settings.
     path = os.path.join(destination, "Shared/Edition.swift")
     with open(path) as f:
@@ -124,13 +163,21 @@ def main():
     text, n2 = re.subn(r"static let communityProfiles = .*", f"static let communityProfiles = {'true' if community else 'false'}", text)
     if n1 != 1 or n2 != 1:
         fail("couldn't find the settings in Shared/Edition.swift")
+    if product_name is not None:
+        text, n3 = re.subn(r'static let productName = ".*"', "static let productName = " + json.dumps(product_name), text)
+        if n3 != 1:
+            fail("couldn't find productName in Shared/Edition.swift")
     with open(path, "w") as f:
         f.write(text)
     path = os.path.join(destination, "Config/Edition.xcconfig")
     with open(path) as f:
         text = f.read()
     kept = [n for n in FEATURES if n in features]
+    if system_services:
+        kept.insert(0, "SYSTEM_SERVICES")
     lines = [line for line in text.split("\n") if not any(line.startswith(f"//   {n} ") for n in FEATURES if n not in kept)]
+    if not system_services:   # its two-line comment
+        lines = [l for l in lines if not l.startswith("//   SYSTEM_SERVICES") and not l.startswith("//                    file sharing")]
     text = re.sub(r"(?m)^MACSERV_FEATURES = .*$", "MACSERV_FEATURES = " + " ".join(kept), "\n".join(lines))
     with open(path, "w") as f:
         f.write(text)

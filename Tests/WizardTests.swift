@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 import Testing
 
@@ -101,3 +102,4 @@ struct WizardTests {
         #expect(page.contains("a&lt;b"))
     }
 }
+#endif

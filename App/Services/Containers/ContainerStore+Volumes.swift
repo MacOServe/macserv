@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 
 /// Copying a volume's files out to a tar file and back, for export and import. `container` has
@@ -53,3 +54,4 @@ extension ContainerStore {
         for container in running { _ = await start(container) }
     }
 }
+#endif

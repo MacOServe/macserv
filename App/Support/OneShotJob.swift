@@ -16,7 +16,7 @@ enum OneShotJob {
     /// If it's still running when `timeout` runs out, it's left to finish (stopping a restore
     /// part-way would leave a half-restored database) and the outcome says so.
     static func run(label: String, arguments: [String], userName: String? = nil, wrap: Bool = true,
-                    helper: HelperClient, timeout: TimeInterval = 600) async throws -> Outcome {
+                    helper: any ServiceHost, timeout: TimeInterval = 600) async throws -> Outcome {
         let program = wrap
             ? ["/bin/sh", "-c", "\"$0\" \"$@\" && echo '\(LegoScript.resultMarker) ok' || echo '\(LegoScript.resultMarker) failed'"] + arguments
             : arguments

@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 import Observation
 
@@ -78,3 +79,4 @@ final class MailStore {
         }
     }
 }
+#endif

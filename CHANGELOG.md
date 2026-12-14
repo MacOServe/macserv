@@ -22,6 +22,15 @@ What's new in each version of MacServ. Add to **Unreleased** as you go; when mak
 
 ## Unreleased
 
+## 1.0.0-beta.4 (2026-12-12)
+
+- **Websites can allow other sites to read them (CORS) and control browser caching.** In **Web › Sites › Options**: CORS suits an API that pages on other addresses call, and **Never cache** stops browsers keeping old copies while you work on a site.
+- **Back Up Folder.** Right-click a website in **Web › Sites** to save a zip of its web folder.
+- **Framework menu for app websites.** A website that serves an app (proxy) has a **Framework** menu that fills in the usual port for Vite, Rails, Django, Flask and others; ones already running are marked.
+- **Fixed:** a website set to **This Mac only** (address 127.0.0.1) didn't answer for names ending in `.localhost` in the browser, which tries IPv6 first. It now listens on `::1` too.
+- **Opens without a window at login.** When macOS opens MacServ at login it stays in the menu bar.
+- **Tidier sidebar and tabs.** System Information is under Maintenance; Valkey is called **Caching**; a service's **Graphs** tab sits next to **Logs**; logs open scrolled to the left edge.
+
 ## 1.0.0-beta.3 (2026-12-11)
 
 - **Security: websites with their own PHP account are now kept apart from the shared PHP.** PHP on a website using the shared PHP could read the files of a website whose PHP runs as its own account (such as WordPress's database password), and run PHP as that account through its PHP-FPM socket, because both were open to `_www`, which the shared PHP runs as. Now only Apache can read those folders and use those sockets. MacServ updates existing websites by itself when it first opens; it hands each such folder to its account again, as when the website was set up.

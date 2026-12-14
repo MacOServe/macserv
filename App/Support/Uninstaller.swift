@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import Foundation
 
 /// Settings › Helper › Remove MacServ from This Mac: undoes what MacServ set up.
@@ -53,6 +54,7 @@ enum Uninstaller {
         }
         await model.monitor.stop()
 
+        #if SYSTEM_SERVICES
         step("Deleting containers and their volumes")
         for container in model.containers.containers {
             if let error = await model.containers.delete(container, deleteVolumes: true) {
@@ -66,6 +68,7 @@ enum Uninstaller {
         for label in model.apps.installed.compactMap(\.launchAgentLabel) {
             await AppsStore.removeLaunchAgent(label, path: AppsStore.jellyfinAgentPath)
         }
+        #endif
 
         step("Taking away trust in test certificates")
         await model.certificates.untrustAll()
@@ -161,3 +164,4 @@ enum Uninstaller {
         return names.sorted()
     }
 }
+#endif

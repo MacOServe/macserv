@@ -1,6 +1,7 @@
 ---
 title: "Install other apps"
 symbol: square.grid.2x2
+requires: SYSTEM_SERVICES
 order: 8
 image: apps.png
 ---

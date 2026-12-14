@@ -12,23 +12,33 @@ struct SettingsView: View {
             GeneralSettingsView()
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag(Tab.general)
+            #if SYSTEM_SERVICES
             ComponentsView()
                 .tabItem { Label("Components", systemImage: "square.stack.3d.up") }
                 .tag(Tab.components)
             EmailSettingsView()
                 .tabItem { Label("Email", systemImage: "envelope") }
                 .tag(Tab.email)
+            #endif
             #if DASHBOARD
+            #if SYSTEM_SERVICES
             DashboardSettingsView()
                 .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
                 .tag(Tab.dashboard)
+            #else
+            MiniDashboardSettingsView()
+                .tabItem { Label("Dashboard", systemImage: "square.grid.2x2") }
+                .tag(Tab.dashboard)
             #endif
+            #endif
+            #if SYSTEM_SERVICES
             MoveSettingsView()
                 .tabItem { Label("Move", systemImage: "arrow.right.doc.on.clipboard") }
                 .tag(Tab.move)
             HelperView()
                 .tabItem { Label("Helper", systemImage: "lock.shield") }
                 .tag(Tab.helper)
+            #endif
         }
         .frame(width: 600, height: 560)
     }
@@ -44,7 +54,7 @@ private struct GeneralSettingsView: View {
         @Bindable var monitor = model.monitor
         Form {
             Section {
-                Toggle("Open MacServ when I log in", isOn: $openAtLogin)
+                Toggle("Open \(Edition.productName) when I log in", isOn: $openAtLogin)
                     .onChange(of: openAtLogin) { _, on in
                         do {
                             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -56,24 +66,30 @@ private struct GeneralSettingsView: View {
                         Task { await model.monitor.refreshReadiness() }
                     }
                 if let loginError { Text(loginError).foregroundStyle(.red).font(.callout) }
-                Toggle("Show MacServ in the menu bar", isOn: $showMenuBarExtra)
+                Toggle("Show \(Edition.productName) in the menu bar", isOn: $showMenuBarExtra)
             } footer: {
-                Text("Services keep running whether or not MacServ is open. Graphs, alerts and update checks only happen while it's open, in a window or the menu bar.")
+                Text(Edition.usesSystemServices ? "Services keep running whether or not MacServ is open. Graphs, alerts and update checks only happen while it's open, in a window or the menu bar." : "Websites only run while \(Edition.productName) is open, in a window or the menu bar. They start again when it opens.")
                     .foregroundStyle(.secondary)
             }
+            #if SYSTEM_SERVICES
             AfterRestartSection(monitor: monitor)
+            #endif
             Section {
                 Toggle("Notify me about alerts", isOn: $monitor.notificationsEnabled)
                     .onChange(of: monitor.notificationsEnabled) { _, on in if on { monitor.requestNotificationPermission() } }
+                #if SYSTEM_SERVICES
                 Toggle("Check for package updates daily", isOn: $monitor.dailyUpdateCheck)
+                #endif
             } footer: {
-                Text("Alerts cover services that keep stopping, clashes, certificates near expiry, low disk space and updates for MacServ's packages. Update checks only look; upgrading is always your choice.")
+                Text(Edition.usesSystemServices
+                     ? "Alerts cover services that keep stopping, clashes, certificates near expiry, low disk space and updates for MacServ's packages. Update checks only look; upgrading is always your choice."
+                     : "Alerts cover websites that keep stopping, clashes over ports and low disk space.")
                     .foregroundStyle(.secondary)
             }
             if AppUpdates.isOffered {
                 @Bindable var updates = model.appUpdates
                 Section {
-                    Toggle("Check for new versions of MacServ daily", isOn: $updates.checksDaily)
+                    Toggle("Check for new versions of \(Edition.productName) daily", isOn: $updates.checksDaily)
                     LabeledContent("This version", value: updates.current?.description ?? "Unknown")
                     HStack {
                         if updates.isChecking {
@@ -81,7 +97,7 @@ private struct GeneralSettingsView: View {
                         } else if let error = updates.lastError {
                             Text(error).foregroundStyle(.red).font(.callout)
                         } else if let version = updates.available?.version {
-                            Text("MacServ \(version.description) is available.")
+                            Text("\(Edition.productName) \(version.description) is available.")
                             Button("What's New…") { updates.openReleasePage() }
                         } else if let checked = updates.lastChecked {
                             Text("Up to date (checked \(checked.formatted(.relative(presentation: .named))))").foregroundStyle(.secondary)

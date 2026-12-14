@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import AppKit
 import Foundation
 import Observation
@@ -557,3 +558,4 @@ private extension JSONEncoder {
         return encoder
     }
 }
+#endif

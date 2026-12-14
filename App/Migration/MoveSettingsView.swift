@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import AppKit
 import SwiftUI
 
@@ -192,3 +193,4 @@ struct FinishImportSheet: View {
         return notes + pending.manifest.notes
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if SYSTEM_SERVICES
 import SwiftUI
 
 /// MariaDB's settings. General and the backup schedule are saved with Save like other services;
@@ -694,3 +695,4 @@ private struct MariaDBBackupsPane: View {
         }
     }
 }
+#endif

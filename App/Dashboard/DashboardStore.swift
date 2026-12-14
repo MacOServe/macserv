@@ -1,4 +1,5 @@
 #if DASHBOARD
+#if SYSTEM_SERVICES
 import Foundation
 import Observation
 import SystemConfiguration
@@ -97,7 +98,7 @@ final class DashboardStore {
                 site.certificateID = certificate.id
                 site.redirectToHTTPS = true
             }
-            try await model.apps.addWebsite(site, model: model)
+            try await model.addWebsite(site)
             settings.websiteID = site.id
             try save()
             activity.add("Dashboard", "The dashboard is at \((site.httpsURL ?? site.url)?.absoluteString ?? domain), for this Mac and the local network.")
@@ -145,7 +146,7 @@ final class DashboardStore {
 
     private func removeWebsite(model: AppModel) async throws {
         guard let id = settings.websiteID else { return }
-        try await model.apps.removeWebsite(id, model: model)
+        try await model.removeWebsite(id)
         settings.websiteID = nil
         try save()
     }
@@ -234,6 +235,7 @@ final class DashboardStore {
 
         // Apps.
         var appSites = Set<UUID>()
+        #if SYSTEM_SERVICES
         for app in model.apps.installed {
             if let id = app.websiteID { appSites.insert(id) }
             let definition = AppDefinition.named(app.appID)
@@ -250,6 +252,7 @@ final class DashboardStore {
                 addPage(.site(id: id, site, path: path, host: app.domain))
             }
         }
+        #endif
 
         // Other websites, but not the dashboard itself or pages MacServ made for itself.
         #if SIGN_IN
@@ -296,4 +299,5 @@ final class DashboardStore {
         }
     }
 }
+#endif
 #endif
